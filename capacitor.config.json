@@ -1,0 +1,14 @@
+{
+  "appId": "sk.treningovy.dennik",
+  "appName": "Tréningy",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#2340ff"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFit": "cover"
+    }
+  }
+}

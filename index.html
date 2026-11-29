@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2340ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tréningy">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Tréningový denník</title>
+</head>
+<body>
+
+<!-- Prihlásenie / nastavenie -->
+<div id="auth" class="auth" hidden>
+  <div class="authcard">
+    <h1>Tréningový denník</h1>
+    <p class="authsub" id="aSub">Prihlás sa e-mailom, ktorý je v zozname partie.</p>
+
+    <form id="fCfg" hidden>
+      <label class="l" for="cUrl">Supabase URL</label>
+      <input type="url" id="cUrl" placeholder="https://xxxx.supabase.co" required>
+      <label class="l" for="cKey">Publishable kľúč</label>
+      <input type="text" id="cKey" placeholder="sb_publishable_…" autocomplete="off" required>
+      <p class="note">Nájdeš ho v Supabase → Project Settings → API Keys. Nikdy sem nedávaj secret kľúč.</p>
+      <div class="err" id="cErr"></div>
+      <button class="btn">Uložiť a pokračovať</button>
+    </form>
+
+    <form id="fA" hidden>
+      <label class="l" for="aEmail">E-mail</label>
+      <input type="email" id="aEmail" autocomplete="email" inputmode="email" required>
+      <label class="l" for="aPass">Heslo</label>
+      <input type="password" id="aPass" autocomplete="current-password" minlength="6" required>
+      <div class="err" id="aErr"></div>
+      <button class="btn" id="aGo">Prihlásiť sa</button>
+      <button type="button" class="btn ghost" id="aMode">Nemám účet – vytvoriť</button>
+    </form>
+
+    <div id="noAccess" hidden>
+      <p class="err" id="naMsg"></p>
+      <p class="note">Niekto z partie ťa musí pridať do tabuľky <b>allowed_emails</b> v Supabase. Potom sa prihlás znova.</p>
+      <button type="button" class="btn" id="naRetry">Skúsiť znova</button>
+      <button type="button" class="btn ghost" id="naOut">Odhlásiť sa</button>
+    </div>
+  </div>
+</div>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>Tréningový denník</h1><p>Kedy, čo a ako sme cvičili. <button type="button" class="logout" id="logout">Odhlásiť</button></p></div>
+      <div class="chips"><button class="btn white" id="addW">+ Tréning</button><button class="btn coral" id="addM">+ Miery</button></div>
+    </div>
+    <nav class="tabs"><a href="#prehlad" data-t="prehlad">Prehľad</a><a href="#kalendar" data-t="kalendar">Kalendár</a><a href="#miery" data-t="miery">Telesné miery</a><a href="#plan" data-t="plan">Plán</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <section class="filters">
+    <div class="frow"><b>Obdobie</b><div class="chips" id="per"></div>
+      <div class="range" id="cust" hidden><input type="date" id="from" aria-label="Od"><span>až</span><input type="date" id="to" aria-label="Do"></div></div>
+    <div class="frow"><b>Kto</b><div class="chips" id="who"></div></div>
+  </section>
+  <div class="status" id="status">Načítavam…</div>
+
+  <section id="v-prehlad">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="panel wide"><h2 id="wkTitle">Tréningy po týždňoch</h2><p class="sub">Každý stĺpec je jeden týždeň, farba je typ tréningu.</p><div class="fig" id="wk"><svg></svg></div><div class="legend" id="leg"></div></div>
+      <div class="panel wide"><h2>Pravidelnosť</h2><p class="sub" id="heatSub"></p><div class="heat" id="heat"></div>
+        <div class="legend"><span><i style="background:var(--card);outline:1px solid var(--line)"></i>nič</span><span><i style="background:color-mix(in srgb,var(--coral) 35%,transparent)"></i>do 30 min</span><span><i style="background:color-mix(in srgb,var(--coral) 65%,transparent)"></i>do 60 min</span><span><i style="background:var(--coral)"></i>viac ako hodina</span></div></div>
+      <div class="panel wide"><h2>Progres</h2>
+        <div class="chips" id="progMode"><button class="chip on" data-m="w">Váha</button><button class="chip" data-m="e">Cvik</button></div>
+        <select id="exSel" aria-label="Cvik" hidden></select>
+        <p class="sub" id="progSub"></p><div class="fig" id="prog"><svg></svg></div></div>
+      <div class="panel"><h2>Kto platil</h2><p class="sub">Koľkokrát a koľko kto zaplatil v zvolenom období.</p><div class="bars" id="pays"></div></div>
+      <div class="panel"><h2>Podľa typu</h2><p class="sub">Počet tréningov a čas v zvolenom období.</p><div class="bars" id="types"></div></div>
+    </div>
+  </section>
+
+  <section id="v-kalendar" hidden>
+    <div class="calhead"><button class="btn ghost" id="prev" aria-label="Predchádzajúci mesiac">‹</button><h2 id="mon"></h2><button class="btn ghost" id="next" aria-label="Ďalší mesiac">›</button><button class="btn ghost" id="today">Dnes</button><button class="btn ghost" id="pick">Vybrať obdobie v kalendári</button></div>
+    <p class="note" id="pickNote" hidden>Klikni na prvý deň obdobia a potom na posledný.</p>
+    <div class="calbody">
+      <div><div class="cal" id="cal"></div><div class="legend" id="leg2" style="margin-top:10px"></div></div>
+      <aside class="panel side" id="dayPanel"></aside>
+    </div>
+  </section>
+
+  <section id="v-plan" hidden>
+    <div style="padding:22px 0 8px"><h2 id="pTitle">Tréningový plán</h2><p class="note" id="pNote"></p></div>
+    <div class="grid2" id="pDays"></div>
+    <div class="panel" id="pRules" style="margin-bottom:30px"></div>
+  </section>
+
+  <section id="v-miery" hidden>
+    <div class="grid2" style="padding-top:22px">
+      <div class="panel wide"><h2 id="mTitle">Vývoj mier</h2>
+        <div class="chips" id="mChips"></div><p class="sub" id="mSub"></p><div class="fig" id="mfig"><svg></svg></div></div>
+      <div class="panel wide"><h2>Všetky merania</h2><div class="scroll"><table class="mtab" id="mtab"></table></div></div>
+    </div>
+  </section>
+</main>
+
+<nav class="bnav" aria-label="Menu">
+  <a href="#prehlad" data-t="prehlad"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Prehľad</a>
+  <a href="#kalendar" data-t="kalendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Kalendár</a>
+  <button class="plus" id="bAdd" aria-label="Pridať záznam"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#miery" data-t="miery"><svg viewBox="0 0 24 24"><path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/></svg>Miery</a>
+  <a href="#plan" data-t="plan"><svg viewBox="0 0 24 24"><path d="M9 5h11M9 12h11M9 19h11"/><path d="m3 5 1.5 1.5L7 4M3 12l1.5 1.5L7 11M3 19l1.5 1.5L7 18"/></svg>Plán</a>
+</nav>
+<div class="ov" id="ovC"><div class="modal sheet"><h2>Čo zapíšeme?</h2><button class="btn" id="cW">Tréning</button><button class="btn coral" id="cM">Telesné miery</button><button class="btn ghost" data-close>Zrušiť</button></div></div>
+<div class="ov" id="ovW"><form class="modal" id="fW">
+  <h2 id="fWt">Nový tréning</h2>
+  <div><label class="l" for="wDate">Dátum</label><div class="chips"><input type="date" id="wDate" required><button type="button" class="chip" data-d="0">Dnes</button><button type="button" class="chip" data-d="1">Včera</button></div></div>
+  <div><span class="l">Kto cvičil</span><div class="chips" id="wWho"></div></div>
+  <div><span class="l">Typ tréningu</span><div class="chips" id="wType"></div></div>
+  <div><label class="l" for="wMin">Trvanie</label><div class="dur"><output id="wMinO">60 min</output><input type="range" id="wMin" min="5" max="180" step="5" value="60"></div>
+    <div class="chips" id="wPre" style="margin-top:6px"></div></div>
+  <div><span class="l">Intenzita</span><div class="chips" id="wInt"></div></div>
+  <div><span class="l">Čo a ako sme cvičili</span>
+    <div class="exh"><span>Cvik</span><span>Série</span><span>Opak.</span><span>Váha kg</span><span></span></div>
+    <div id="exRows"></div><datalist id="exList"></datalist>
+    <button type="button" class="btn ghost" id="exAdd">+ Pridať cvik</button></div>
+  <div><span class="l">Kto platil</span><div class="chips" id="wPay"></div>
+    <div class="chips" style="margin-top:8px"><label for="wAmt" class="note">Suma</label><input type="number" id="wAmt" min="0" step="0.5" inputmode="decimal" style="width:120px" placeholder="€"><span class="note">€ (nepovinné)</span></div></div>
+  <div><label class="l" for="wNote">Poznámky</label><textarea id="wNote" rows="2" style="width:100%" placeholder="Ako sme sa cítili, čo nabudúce…"></textarea></div>
+  <div class="err" id="wErr"></div>
+  <div class="foot"><button type="button" class="btn ghost" data-close>Zrušiť</button><button class="btn" id="wSave">Uložiť tréning</button></div>
+</form></div>
+
+<div class="ov" id="ovM"><form class="modal" id="fM">
+  <h2 id="fMt">Nové meranie</h2>
+  <div><label class="l" for="mDate">Dátum</label><div class="chips"><input type="date" id="mDate" required><button type="button" class="chip" data-d="0">Dnes</button><button type="button" class="chip" data-d="1">Včera</button></div></div>
+  <div><span class="l">Kto</span><div class="chips" id="mWho"></div></div>
+  <div class="mgrid" id="mFields"></div>
+  <div><label class="l" for="mNote">Poznámka</label><input type="text" id="mNote" style="width:100%"></div>
+  <div class="err" id="mErr"></div>
+  <div class="foot"><button type="button" class="btn ghost" data-close>Zrušiť</button><button class="btn coral" id="mSave">Uložiť meranie</button></div>
+</form></div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+// len latin + latin-ext (slovenčina) – menšie APK
+import '@fontsource/inter/latin-400.css'
+import '@fontsource/inter/latin-ext-400.css'
+import '@fontsource/inter/latin-500.css'
+import '@fontsource/inter/latin-ext-500.css'
+import '@fontsource/inter/latin-600.css'
+import '@fontsource/inter/latin-ext-600.css'
+import '@fontsource/inter/latin-700.css'
+import '@fontsource/inter/latin-ext-700.css'
+import '@fontsource/archivo/latin-500.css'
+import '@fontsource/archivo/latin-ext-500.css'
+import '@fontsource/archivo/latin-700.css'
+import '@fontsource/archivo/latin-ext-700.css'
+import '@fontsource/archivo/latin-800.css'
+import '@fontsource/archivo/latin-ext-800.css'
+import '@fontsource/archivo/latin-900.css'
+import '@fontsource/archivo/latin-ext-900.css'
+import './style.css'
+import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
+import * as db from './db.js'
+
+const NATIVE = Capacitor.isNativePlatform()
+
+const $ = s => document.querySelector(s)
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+const TYPES = [['Silový', '#3352ff'], ['Kardio', '#ef3f4a'], ['Beh', '#f28c18'], ['HIIT / Kruhový', '#b436f0'], ['Mobilita / Strečing', '#10a99b'], ['Šport', '#2ba84a'], ['Iné', '#878da4']]
+const TC = Object.fromEntries(TYPES)
+const INT = ['Ľahká', 'Stredná', 'Ťažká']
+let PEOPLE = ['Adriánek', 'Martínek', 'Patrik']
+let PCOL = { Adriánek: '#2340ff', Martínek: '#f2482a', Patrik: '#10a99b' }
+const MET = [['weight', 'Váha', 'kg', 0.1], ['waist', 'Pás', 'cm', 0.5], ['hips', 'Boky', 'cm', 0.5], ['chest', 'Hrudník', 'cm', 0.5], ['biceps', 'Biceps', 'cm', 0.5], ['thigh', 'Stehno', 'cm', 0.5], ['fat', 'Tuk', '%', 0.1]]
+const MON = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december']
+const MONs = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec']
+const DOW = ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne']
+const PER = [['7', '7 dní'], ['30', '30 dní'], ['90', '3 mesiace'], ['y', 'Tento rok'], ['all', 'Všetko'], ['c', 'Vlastné']]
+const pad = n => String(n).padStart(2, '0')
+const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+const pd = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c) }
+const add = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
+const mon = d => add(d, -((d.getDay() + 6) % 7))
+const nice = s => { const d = pd(s); return d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear() }
+const nf = (v, k = 1) => Number(v).toLocaleString('sk-SK', { maximumFractionDigits: k })
+const today = () => iso(new Date())
+const XCOL = ['#b436f0', '#f28c18', '#2ba84a', '#ef3f4a', '#3352ff']
+const pcol = n => esc(PCOL[n] || XCOL[Math.max(0, names().filter(x => !PCOL[x]).indexOf(n)) % XCOL.length])
+const pl = (n, a, b, c) => n === 1 ? a : (n >= 2 && n <= 4 ? b : c)
+const offlineMsg = 'Si offline. Zápis sa uloží, až keď budeš pripojený k internetu.'
+
+let ready = false, canWrite = true, W = [], M = [], PLAN = null
+const st = { per: '30', from: '', to: '', who: 'all', tab: 'prehlad', cal: new Date(new Date().getFullYear(), new Date().getMonth(), 1), sel: today(), pick: null, prog: 'w', ex: '', met: 'weight' }
+try { const s = JSON.parse(localStorage.getItem('td-f') || '{}'); Object.assign(st, { per: s.per || st.per, from: s.from || '', to: s.to || '', who: s.who || 'all' }) } catch (e) { }
+const save = () => { try { localStorage.setItem('td-f', JSON.stringify({ per: st.per, from: st.from, to: st.to, who: st.who })) } catch (e) { } }
+
+function names() { const s = new Set(PEOPLE); W.forEach(w => (w.who || []).forEach(n => s.add(n))); M.forEach(m => m.who && s.add(m.who)); return [...s] }
+function range() {
+  const t = today()
+  if (st.per === 'c' && st.from && st.to) return st.from <= st.to ? [st.from, st.to] : [st.to, st.from]
+  if (st.per === 'y') return [new Date().getFullYear() + '-01-01', t]
+  if (st.per === 'all') { const ds = [...W.map(w => w.date), ...M.map(m => m.date)].sort(); return [ds[0] && ds[0] < t ? ds[0] : iso(add(new Date(), -29)), t] }
+  const n = Number(st.per) || 30; return [iso(add(new Date(), -(n - 1))), t]
+}
+const byWho = w => st.who === 'all' || (w.who || []).includes(st.who)
+function fW() { const [a, b] = range(); return W.filter(w => w.date >= a && w.date <= b && byWho(w)) }
+function fM() { const [a, b] = range(); return M.filter(m => m.date >= a && m.date <= b && (st.who === 'all' || m.who === st.who)) }
+
+/* filters */
+function renderFilters() {
+  $('#per').innerHTML = PER.map(([k, l]) => `<button class="chip${st.per === k ? ' on' : ''}" data-p="${k}">${l}</button>`).join('')
+  $('#cust').hidden = st.per !== 'c'
+  const [a, b] = range(); $('#from').value = a; $('#to').value = b
+  const allLabel = names().length > 2 ? 'Všetci' : 'Obaja'
+  $('#who').innerHTML = ['all', ...names()].map(n => `<button class="chip${st.who === n ? ' on' : ''}" data-w="${esc(n)}">${n === 'all' ? allLabel : `<i style="background:${pcol(n)}"></i>` + esc(n)}</button>`).join('')
+}
+$('#per').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; st.per = b.dataset.p; if (st.per === 'c') { const [a, c] = range(); st.from = st.from || a; st.to = st.to || c } save(); render() }
+$('#who').onclick = e => { const b = e.target.closest('[data-w]'); if (!b) return; st.who = b.dataset.w; save(); render() }
+$('#from').onchange = e => { st.per = 'c'; st.from = e.target.value; st.to = st.to || $('#to').value; save(); render() }
+$('#to').onchange = e => { st.per = 'c'; st.to = e.target.value; st.from = st.from || $('#from').value; save(); render() }
+
+/* charts */
+const figs = new Set(); const ro = new ResizeObserver(es => es.forEach(x => x.target._draw && x.target._draw()))
+function fig(el, fn) { el._draw = fn; if (!figs.has(el)) { figs.add(el); ro.observe(el) } fn() }
+function emptyFig(el, msg) { el.innerHTML = '<svg></svg><div class="empty">' + esc(msg) + '</div>' }
+
+function weekBars() {
+  const el = $('#wk'); const [a, b] = range(); const ws = []
+  for (let d = mon(pd(a)); iso(d) <= b; d = add(d, 7)) ws.push(iso(d))
+  const data = ws.map(k => { const e = iso(add(pd(k), 6)); const r = { k, c: {} }; fW().forEach(w => { if (w.date >= k && w.date <= e) r.c[w.type] = (r.c[w.type] || 0) + 1 }); r.n = Object.values(r.c).reduce((x, y) => x + y, 0); return r })
+  const used = TYPES.filter(([t]) => fW().some(w => w.type === t))
+  $('#leg').innerHTML = used.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')
+  const tot = fW().length; $('#wkTitle').textContent = tot ? `${tot} ${pl(tot, 'tréning', 'tréningy', 'tréningov')} za ${ws.length} ${pl(ws.length, 'týždeň', 'týždne', 'týždňov')}` : 'Tréningy po týždňoch'
+  fig(el, () => {
+    if (!tot) return emptyFig(el, 'V tomto období zatiaľ žiadny tréning. Pridaj ho cez + alebo v kalendári.')
+    const Wd = el.clientWidth, H = el.clientHeight, L = 30, R = 6, T = 18, B = 26, max = Math.max(3, ...data.map(d => d.n))
+    const bw = (Wd - L - R) / data.length, y = v => T + (H - T - B) * (1 - v / max); let s = ''
+    for (let v = 0; v <= max; v += max > 8 ? 2 : 1) { s += `<line x1="${L}" x2="${Wd - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` }
+    const every = Math.ceil(data.length / (Wd < 520 ? 4 : 9))
+    data.forEach((d, i) => {
+      let acc = 0; const x = L + i * bw + bw * .15, w = Math.max(2, bw * .7)
+      TYPES.forEach(([t, c]) => { const n = d.c[t]; if (!n) return; s += `<rect x="${x}" y="${y(acc + n)}" width="${w}" height="${y(acc) - y(acc + n)}" fill="${c}" rx="${Math.min(4, w / 3)}"/>`; acc += n })
+      if (d.n && bw > 16) s += `<text class="v" x="${x + w / 2}" y="${y(d.n) - 5}" text-anchor="middle">${d.n}</text>`
+      if (i % every === 0) { const dd = pd(d.k); s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${dd.getDate()}. ${MONs[dd.getMonth()]}</text>` }
+    })
+    el.innerHTML = `<svg>${s}</svg>`
+  })
+}
+
+function heat() {
+  const el = $('#heat'); const [a, b] = range(); let start = mon(pd(a)); const end = pd(b)
+  if ((end - start) / 864e5 > 370) start = mon(add(end, -364))
+  const mins = {}; fW().forEach(w => mins[w.date] = (mins[w.date] || 0) + (Number(w.minutes) || 0))
+  const weeks = []; for (let d = start; d <= end; d = add(d, 7)) weeks.push(d)
+  const cs = Math.max(12, Math.min(26, Math.floor((el.clientWidth - 34) / weeks.length) - 3)), g = 3, L = 28, T = 20
+  let s = '', lastM = -1
+  weeks.forEach((wk, i) => {
+    const x = L + i * (cs + g); if (wk.getMonth() !== lastM) { lastM = wk.getMonth(); s += `<text x="${x}" y="13">${MONs[lastM]}</text>` }
+    for (let j = 0; j < 7; j++) {
+      const d = add(wk, j), k = iso(d); if (k < a || k > b) { continue } const m = mins[k] || 0
+      const f = !m ? 'var(--card)' : m <= 30 ? 'color-mix(in srgb,var(--coral) 35%,transparent)' : m <= 60 ? 'color-mix(in srgb,var(--coral) 65%,transparent)' : 'var(--coral)'
+      s += `<rect x="${x}" y="${T + j * (cs + g)}" width="${cs}" height="${cs}" rx="4" fill="${f}" stroke="var(--line)" stroke-width="${m ? 0 : 1}"><title>${nice(k)}: ${m ? m + ' min' : 'bez tréningu'}</title></rect>`
+    }
+  });
+  [0, 2, 4].forEach(j => s += `<text x="0" y="${T + j * (cs + g) + cs - 3}">${DOW[j]}</text>`)
+  const Wd = L + weeks.length * (cs + g), H = T + 7 * (cs + g)
+  el.innerHTML = `<svg width="${Wd}" height="${H}" style="display:block">${s}</svg>`
+  const days = Object.keys(mins).length, tot = Math.round((pd(b) - pd(a)) / 864e5) + 1
+  const wks = new Set(Object.keys(mins).map(k => iso(mon(pd(k))))).size
+  $('#heatSub').textContent = `Cvičili ste ${days} ${pl(days, 'deň', 'dni', 'dní')} z ${tot}, v ${wks} z ${weeks.length} ${pl(weeks.length, 'týždňa', 'týždňov', 'týždňov')}.` + ((end - pd(a)) / 864e5 > 370 ? ' Zobrazený je posledný rok.' : '')
+}
+window.addEventListener('resize', () => { if (ready && st.tab === 'prehlad') heat() })
+
+function lines(el, series, unit, empty) {
+  const [a, b] = range()
+  fig(el, () => {
+    const pts = series.flatMap(s => s.p); if (!pts.length) return emptyFig(el, empty)
+    const Wd = el.clientWidth, H = el.clientHeight, L = 44, R = Wd < 520 ? 66 : 76, T = 16, B = 26
+    let lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])); const pd0 = (hi - lo) * .15 || Math.max(1, hi * .03); lo -= pd0; hi += pd0
+    const t0 = pd(a).getTime(), t1 = Math.max(pd(b).getTime(), t0 + 864e5)
+    const x = t => L + (Wd - L - R) * (t - t0) / (t1 - t0), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)); let s = ''
+    for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3; s += `<line x1="${L}" x2="${Wd - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${nf(v, hi - lo < 10 ? 1 : 0)}</text>` }
+    const n = Wd < 520 ? 3 : 5; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, d = new Date(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}">${d.getDate()}. ${MONs[d.getMonth()]}</text>` }
+    series.forEach(se => {
+      if (!se.p.length) return; const P = se.p.map(([d, v]) => [x(pd(d).getTime()), y(v)])
+      s += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${se.c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`
+      P.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${se.c}" stroke="var(--card)" stroke-width="2"/>`)
+      const l = P[P.length - 1]; s += `<text class="v" x="${l[0] + 8}" y="${l[1] + 4}">${nf(se.p[se.p.length - 1][1])} ${esc(unit)}</text>`
+    })
+    el.innerHTML = `<svg>${s}</svg>`
+  })
+}
+function change(series, unit) {
+  return series.filter(s => s.p.length > 1).map(s => { const d = s.p[s.p.length - 1][1] - s.p[0][1]; return `${s.n}: ${d > 0 ? '+' : ''}${nf(d)} ${unit}` }).join(' · ')
+}
+function peopleShown() { return st.who === 'all' ? names() : [st.who] }
+function progress() {
+  document.querySelectorAll('#progMode .chip').forEach(c => c.classList.toggle('on', c.dataset.m === st.prog))
+  const exs = [...new Set(W.flatMap(w => (w.exercises || []).filter(e => e.n).map(e => e.n.trim())))].sort((a, b) => a.localeCompare(b, 'sk'))
+  $('#exSel').hidden = st.prog !== 'e'
+  if (!exs.includes(st.ex)) st.ex = exs[0] || ''
+  $('#exSel').innerHTML = exs.length ? exs.map(e => `<option${e === st.ex ? ' selected' : ''}>${esc(e)}</option>`).join('') : '<option>Zatiaľ žiadne cviky</option>'
+  let ser, unit, empty
+  if (st.prog === 'w') {
+    unit = 'kg'; empty = 'Žiadne váženie v tomto období. Pridaj ho cez + Miery.'
+    ser = peopleShown().map(n => ({ n, c: pcol(n), p: fM().filter(m => m.who === n && m.weight).sort((a, b) => a.date < b.date ? -1 : 1).map(m => [m.date, Number(m.weight)]) }))
+  } else {
+    unit = 'kg'; empty = 'Vyber cvik, pri ktorom zapisujete váhu.'
+    ser = peopleShown().map(n => ({ n, c: pcol(n), p: fW().filter(w => (w.who || []).includes(n)).sort((a, b) => a.date < b.date ? -1 : 1).map(w => { const e = (w.exercises || []).filter(e => (e.n || '').trim() === st.ex && Number(e.kg)); return e.length ? [w.date, Math.max(...e.map(e => Number(e.kg)))] : null }).filter(Boolean) }))
+  }
+  $('#progSub').textContent = (st.prog === 'w' ? 'Telesná váha' : 'Najvyššia váha v cviku ' + st.ex) + (change(ser, unit) ? ': ' + change(ser, unit) : '')
+  lines($('#prog'), ser, unit, empty)
+}
+$('#progMode').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { st.prog = b.dataset.m; progress() } }
+$('#exSel').onchange = e => { st.ex = e.target.value; progress() }
+
+function streak() {
+  const ws = new Set(W.filter(byWho).map(w => iso(mon(pd(w.date))))); let d = mon(new Date()); if (!ws.has(iso(d))) d = add(d, -7); let n = 0; while (ws.has(iso(d))) { n++; d = add(d, -7) } return n
+}
+function overview() {
+  const ws = fW(), [a, b] = range(), days = Math.round((pd(b) - pd(a)) / 864e5) + 1, min = ws.reduce((s, w) => s + (Number(w.minutes) || 0), 0), sk = streak()
+  const k = [[ws.length, pl(ws.length, 'tréning', 'tréningy', 'tréningov')], [nf(min / 60), 'hodín spolu'], [nf(ws.length / (days / 7)), 'tréningov týždenne'], [sk, pl(sk, 'týždeň v rade', 'týždne v rade', 'týždňov v rade')], [ws.length ? Math.round(min / ws.length) + ' min' : '–', 'priemerný tréning']]
+  $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('')
+  weekBars(); heat(); progress()
+  const pr = names().map(n => { const x = ws.filter(w => w.paidBy === n); return { n, k: x.length, s: x.reduce((a, w) => a + (Number(w.paid) || 0), 0) } }).filter(r => r.k); const pm = Math.max(1, ...pr.map(r => r.k))
+  $('#pays').innerHTML = pr.length ? pr.sort((a, b) => b.k - a.k).map(r => `<div class="bar"><span>${esc(r.n)}</span><div style="width:${Math.max(4, r.k / pm * 100)}%;background:${pcol(r.n)}"></div><em>${r.k}×${r.s ? ' · ' + esc(nf(r.s, 2)) + ' €' : ''}</em></div>`).join('') : '<p class="note">Zatiaľ nikto nemá zapísané platenie. Pridáš ho pri tréningu v časti Kto platil.</p>'
+  const rows = TYPES.map(([t, c]) => { const x = ws.filter(w => w.type === t); return { t, c, n: x.length, m: x.reduce((s, w) => s + (Number(w.minutes) || 0), 0) } }).filter(r => r.n)
+  const mx = Math.max(1, ...rows.map(r => r.n))
+  $('#types').innerHTML = rows.length ? rows.sort((a, b) => b.n - a.n).map(r => `<div class="bar"><span>${r.t}</span><div style="width:${Math.max(4, r.n / mx * 100)}%;background:${r.c}"></div><em>${r.n}× · ${nf(r.m / 60)} h</em></div>`).join('') : '<p class="note">V tomto období nie sú žiadne tréningy.</p>'
+}
+
+/* calendar */
+function calendar() {
+  const m = st.cal, [a, b] = range(); $('#mon').textContent = MON[m.getMonth()] + ' ' + m.getFullYear()
+  $('#pick').textContent = st.pick ? 'Zrušiť výber' : 'Vybrať obdobie v kalendári'; $('#pickNote').hidden = !st.pick
+  let s = DOW.map(d => `<div class="dow">${d}</div>`).join(''); const start = mon(m)
+  for (let i = 0; i < 42; i++) {
+    const d = add(start, i), k = iso(d); if (i === 35 && d.getMonth() !== m.getMonth()) break
+    const ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
+    const cls = ['day', d.getMonth() !== m.getMonth() ? 'out' : '', k >= a && k <= b ? 'inr' : '', k === today() ? 'today' : '', k === st.sel ? 'sel' : ''].join(' ')
+    s += `<button class="${cls}" data-k="${k}" aria-label="${nice(k)}, ${ws.length} tréningov"><span class="n">${d.getDate()}</span>${ws.slice(0, 2).map(w => `<span class="pill" style="background:${TC[w.type] || '#878da4'}">${esc(w.type)}</span>`).join('')}${ws.length > 2 ? `<span class="more">+${ws.length - 2}</span>` : ''}${ms.length ? '<span class="pill m">miery</span>' : ''}</button>`
+  }
+  $('#cal').innerHTML = s
+  $('#leg2').innerHTML = TYPES.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') + '<span><i style="background:var(--soft)"></i>zvolené obdobie</span>'
+  dayPanel()
+}
+function wCard(w) {
+  const ex = (w.exercises || []).filter(e => e.n)
+  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : ''}</div>`
+}
+function mCard(m) {
+  const v = MET.filter(([k]) => m[k] != null && m[k] !== '').map(([k, l, u]) => `${l} ${nf(m[k])} ${u}`).join(' · ')
+  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">Zmazať</button></div>` : ''}</div>`
+}
+function dayPanel() {
+  const k = st.sel, ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
+  $('#dayPanel').innerHTML = `<h2>${nice(k)}</h2>${ws.map(wCard).join('')}${ms.map(mCard).join('')}${!ws.length && !ms.length ? '<p class="note">V tento deň nie je nič zapísané.</p>' : ''}${canWrite ? `<div class="chips"><button class="btn" data-nw="${k}">+ Tréning v tento deň</button><button class="btn coral" data-nm="${k}">+ Miery</button></div>` : ''}`
+}
+$('#cal').onclick = e => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k
+  if (st.pick) { if (st.pick === true) { st.pick = k; st.sel = k; calendar(); return } const x = [st.pick, k].sort(); st.per = 'c'; st.from = x[0]; st.to = x[1]; st.pick = null; save(); st.sel = k; render(); return }
+  st.sel = k; if (pd(k).getMonth() !== st.cal.getMonth()) st.cal = new Date(pd(k).getFullYear(), pd(k).getMonth(), 1); calendar(); if (innerWidth <= 860) $('#dayPanel').scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+$('#prev').onclick = () => { st.cal = new Date(st.cal.getFullYear(), st.cal.getMonth() - 1, 1); calendar() }
+$('#next').onclick = () => { st.cal = new Date(st.cal.getFullYear(), st.cal.getMonth() + 1, 1); calendar() }
+$('#today').onclick = () => { const d = new Date(); st.cal = new Date(d.getFullYear(), d.getMonth(), 1); st.sel = today(); calendar() }
+$('#pick').onclick = () => { st.pick = st.pick ? null : true; calendar() }
+
+/* measurements view */
+function measures() {
+  $('#mChips').innerHTML = MET.map(([k, l]) => `<button class="chip${st.met === k ? ' on' : ''}" data-mt="${k}">${l}</button>`).join('')
+  const [k, l, u] = MET.find(x => x[0] === st.met)
+  const ser = peopleShown().map(n => ({ n, c: pcol(n), p: fM().filter(m => m.who === n && m[k] != null && m[k] !== '').sort((a, b) => a.date < b.date ? -1 : 1).map(m => [m.date, Number(m[k])]) }))
+  $('#mTitle').textContent = l + ': vývoj v zvolenom období'; $('#mSub').textContent = change(ser, u) || 'Zmena sa ukáže, keď budú v období aspoň dve merania.'
+  lines($('#mfig'), ser, u, 'Žiadne merania v tomto období. Pridaj ich cez + Miery.')
+  const rows = fM().sort((a, b) => a.date < b.date ? 1 : -1)
+  $('#mtab').innerHTML = `<thead><tr><th>Dátum</th><th>Kto</th>${MET.map(([, l, u]) => `<th>${l} ${u}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(m => `<tr><td>${nice(m.date)}</td><td>${esc(m.who)}</td>${MET.map(([k]) => `<td>${m[k] != null && m[k] !== '' ? esc(nf(m[k])) : '–'}</td>`).join('')}<td>${canWrite ? `<button data-em="${esc(m.id)}">Upraviť</button>` : ''}</td></tr>`).join('') || `<tr><td colspan="${MET.length + 3}" style="text-align:left">Žiadne merania v tomto období.</td></tr>`}</tbody>`
+}
+$('#mChips').onclick = e => { const b = e.target.closest('[data-mt]'); if (b) { st.met = b.dataset.mt; measures() } }
+
+/* plan */
+function lastKg(n, who) { const x = W.filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1); for (const w of x) { const e = (w.exercises || []).find(e => (e.n || '').trim() === n && Number(e.kg)); if (e) return e.kg } return '' }
+function plan() {
+  if (!PLAN || !Array.isArray(PLAN.days)) { $('#pTitle').textContent = 'Tréningový plán'; $('#pNote').textContent = 'Plán zatiaľ nie je pripravený.'; $('#pDays').innerHTML = ''; $('#pRules').hidden = true; return }
+  $('#pTitle').textContent = PLAN.title || 'Tréningový plán'; $('#pNote').textContent = PLAN.intro || ''
+  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => `<div class="pex"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}</div>`).join('')}</div>${canWrite && ready ? `<button class="btn" data-plan="${i}">Zapísať tento tréning</button>` : ''}</div>`).join('')
+  $('#pRules').hidden = !(PLAN.rules && PLAN.rules.length); $('#pRules').innerHTML = '<h2>Ako s plánom pracovať</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + (PLAN.rules || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
+}
+document.body.addEventListener('click', e => {
+  const b = e.target.closest('[data-plan]'); if (!b) return; const d = PLAN.days[Number(b.dataset.plan)]; const who = st.who !== 'all' ? [st.who] : PEOPLE.slice(0, 2)
+  openW({ date: today(), who, type: d.type || 'Silový', minutes: d.minutes || 60, intensity: 'Stredná', note: d.name, exercises: (d.ex || []).map(x => ({ n: x.n, s: String(parseInt(x.s) || ''), r: String(parseInt(x.r) || ''), kg: lastKg(x.n, who) })) })
+})
+
+/* forms */
+let editW = null, editM = null, wWho = [], wType = 'Silový', wInt = 'Stredná', mWho = '', wPay = ''
+const anyOpen = () => !!document.querySelector('.ov.open')
+const open = id => { $(id).classList.add('open') }
+const close = () => document.querySelectorAll('.ov').forEach(o => o.classList.remove('open'))
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = close)
+document.querySelectorAll('.ov').forEach(o => o.onclick = e => { if (e.target === o) close() })
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close() })
+function whoChips(el, sel, multi) {
+  el.innerHTML = names().map(n => `<button type="button" class="chip${(multi ? sel.includes(n) : sel === n) ? ' on' : ''}" data-n="${esc(n)}"><i style="background:${pcol(n)}"></i>${esc(n)}</button>`).join('') + `<input type="text" placeholder="Iné meno + Enter" style="width:170px" aria-label="Pridať meno" enterkeyhint="done">`
+}
+function wChips() {
+  whoChips($('#wWho'), wWho, true)
+  $('#wType').innerHTML = TYPES.map(([t, c]) => `<button type="button" class="chip${wType === t ? ' on' : ''}" data-t="${t}"><i style="background:${c}"></i>${t}</button>`).join('')
+  $('#wInt').innerHTML = INT.map(t => `<button type="button" class="chip${wInt === t ? ' on' : ''}" data-i="${t}">${t}</button>`).join('')
+  $('#wPay').innerHTML = ['', ...names()].map(n => `<button type="button" class="chip${wPay === n ? ' on' : ''}" data-pay="${esc(n)}">${n ? `<i style="background:${pcol(n)}"></i>` + esc(n) : 'Nikto / neplatilo sa'}</button>`).join('')
+  $('#wPre').innerHTML = [30, 45, 60, 90, 120].map(v => `<button type="button" class="chip" data-v="${v}">${v} min</button>`).join('')
+}
+function exRow(e = {}) {
+  const d = document.createElement('div'); d.className = 'ex'
+  d.innerHTML = `<input type="text" list="exList" placeholder="napr. Drep" aria-label="Cvik" value="${esc(e.n || '')}"><input type="number" min="0" inputmode="numeric" aria-label="Série" value="${esc(e.s || '')}"><input type="number" min="0" inputmode="numeric" aria-label="Opakovania" value="${esc(e.r || '')}"><input type="number" min="0" step="0.5" inputmode="decimal" aria-label="Váha kg" value="${esc(e.kg || '')}"><button type="button" class="x" aria-label="Odstrániť cvik">×</button>`
+  d.querySelector('.x').onclick = () => d.remove(); $('#exRows').append(d)
+}
+function openW(w, date) {
+  editW = w && w.id ? w.id : null; $('#fWt').textContent = editW ? 'Upraviť tréning' : 'Nový tréning'
+  $('#wDate').value = w ? w.date : (date || today()); wWho = w ? [...(w.who || [])] : (st.who !== 'all' ? [st.who] : [...PEOPLE]); wType = w ? w.type : 'Silový'; wInt = w ? w.intensity : 'Stredná'
+  wPay = w && w.paidBy || ''; $('#wAmt').value = w && w.paid != null ? w.paid : ''; $('#wMin').value = w ? w.minutes : 60; $('#wMinO').textContent = $('#wMin').value + ' min'; $('#wNote').value = w ? w.note || '' : ''
+  $('#exList').innerHTML = [...new Set(W.flatMap(x => (x.exercises || []).map(e => e.n)).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')
+  $('#exRows').innerHTML = ''; ((w && w.exercises && w.exercises.length) ? w.exercises : [{}]).forEach(exRow)
+  $('#wErr').textContent = ''; wChips(); open('#ovW')
+}
+$('#wMin').oninput = e => $('#wMinO').textContent = e.target.value + ' min'
+$('#fW').onclick = e => {
+  const t = e.target.closest('button'); if (!t) return
+  if (t.dataset.n) { const n = t.dataset.n; wWho = wWho.includes(n) ? wWho.filter(x => x !== n) : [...wWho, n]; wChips() }
+  else if (t.dataset.pay != null) { wPay = t.dataset.pay; wChips() }
+  else if (t.dataset.t) { wType = t.dataset.t; wChips() } else if (t.dataset.i) { wInt = t.dataset.i; wChips() }
+  else if (t.dataset.v) { $('#wMin').value = t.dataset.v; $('#wMinO').textContent = t.dataset.v + ' min' }
+  else if (t.dataset.d != null) { $('#wDate').value = iso(add(new Date(), -t.dataset.d)) }
+}
+$('#exAdd').onclick = () => { exRow(); $('#exRows').lastChild.querySelector('input').focus() }
+function nameInput(el, cb) {
+  el.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT' && e.key === 'Enter') {
+      e.preventDefault(); const v = e.target.value.trim().slice(0, 40)
+      if (v) {
+        if (!PEOPLE.includes(v)) {
+          PEOPLE.push(v)
+          const color = XCOL[(PEOPLE.length - 1) % XCOL.length]; PCOL[v] = color
+          db.addPerson(v, color).catch(() => { })
+        }
+        cb(v)
+      }
+    }
+  })
+}
+nameInput($('#wWho'), v => { if (!wWho.includes(v)) wWho.push(v); wChips() })
+nameInput($('#mWho'), v => { mWho = v; mChips() })
+const errText = err => (err && (err.message || err.code)) || 'chyba'
+async function busy(btn, fn) { btn.disabled = true; try { return await fn() } finally { btn.disabled = false } }
+$('#fW').onsubmit = async e => {
+  e.preventDefault()
+  if (!wWho.length) return $('#wErr').textContent = 'Vyber, kto cvičil.'
+  const exercises = [...$('#exRows').children].map(r => { const i = r.querySelectorAll('input'); return { n: i[0].value.trim(), s: i[1].value, r: i[2].value, kg: i[3].value } }).filter(x => x.n)
+  const data = { date: $('#wDate').value, who: wWho, type: wType, minutes: Number($('#wMin').value), intensity: wInt, paidBy: wPay, paid: $('#wAmt').value !== '' ? Number($('#wAmt').value) : null, exercises, note: $('#wNote').value.trim() }
+  if (!data.date) return $('#wErr').textContent = 'Vyber dátum.'
+  if (!navigator.onLine) return $('#wErr').textContent = offlineMsg
+  await busy($('#wSave'), async () => {
+    try { await db.saveWorkout(data, editW); st.sel = data.date; close(); await reload('workouts') } catch (err) { $('#wErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
+  })
+}
+
+function mChips() {
+  whoChips($('#mWho'), mWho, false)
+  const last = M.filter(m => m.who === mWho).sort((a, b) => a.date < b.date ? 1 : -1)[0] || {}
+  MET.forEach(([k]) => { const i = $('#m_' + k); if (i) i.placeholder = last[k] != null && last[k] !== '' ? 'naposledy ' + nf(last[k]) : '' })
+}
+$('#mFields').innerHTML = MET.map(([k, l, u, s]) => `<div><label class="l" for="m_${k}">${l} (${u})</label><div class="step"><button type="button" data-s="-${s}" data-f="${k}" aria-label="Menej">−</button><input type="number" step="${s}" min="0" inputmode="decimal" id="m_${k}"><button type="button" data-s="${s}" data-f="${k}" aria-label="Viac">+</button></div></div>`).join('')
+$('#fM').onclick = e => {
+  const t = e.target.closest('button'); if (!t) return
+  if (t.dataset.n) { mWho = t.dataset.n; mChips() }
+  else if (t.dataset.s) { const i = $('#m_' + t.dataset.f); const base = i.value !== '' ? Number(i.value) : (parseFloat((i.placeholder.match(/[\d,]+/) || ['0'])[0].replace(',', '.')) || 0); i.value = Math.max(0, Math.round((base + Number(t.dataset.s)) * 10) / 10) }
+  else if (t.dataset.d != null) { $('#mDate').value = iso(add(new Date(), -t.dataset.d)) }
+}
+function openM(m, date) {
+  editM = m ? m.id : null; $('#fMt').textContent = m ? 'Upraviť meranie' : 'Nové meranie'
+  $('#mDate').value = m ? m.date : (date || today()); mWho = m ? m.who : (st.who !== 'all' ? st.who : PEOPLE[0])
+  MET.forEach(([k]) => $('#m_' + k).value = m && m[k] != null ? m[k] : ''); $('#mNote').value = m ? m.note || '' : ''; $('#mErr').textContent = ''; mChips(); open('#ovM')
+}
+$('#fM').onsubmit = async e => {
+  e.preventDefault()
+  if (!mWho) return $('#mErr').textContent = 'Vyber, koho meriame.'
+  const data = { date: $('#mDate').value, who: mWho, note: $('#mNote').value.trim() }; let any = false
+  MET.forEach(([k]) => { const v = $('#m_' + k).value; if (v !== '') { data[k] = Number(v); any = true } else data[k] = null })
+  if (!any) return $('#mErr').textContent = 'Zadaj aspoň jednu hodnotu.'
+  if (!navigator.onLine) return $('#mErr').textContent = offlineMsg
+  await busy($('#mSave'), async () => {
+    try { await db.saveMeasure(data, editM); close(); await reload('measures') } catch (err) { $('#mErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
+  })
+}
+
+$('#bAdd').onclick = () => open('#ovC')
+$('#cW').onclick = () => { close(); openW(null, st.tab === 'kalendar' ? st.sel : null) }
+$('#cM').onclick = () => { close(); openM(null, st.tab === 'kalendar' ? st.sel : null) }
+$('#addW').onclick = () => openW(null, st.tab === 'kalendar' ? st.sel : null)
+$('#addM').onclick = () => openM(null, st.tab === 'kalendar' ? st.sel : null)
+document.body.addEventListener('click', async e => {
+  const b = e.target.closest('[data-ew],[data-em],[data-dw],[data-dm],[data-nw],[data-nm]'); if (!b) return; const d = b.dataset
+  if (d.ew) openW(W.find(w => w.id === d.ew)); else if (d.em) openM(M.find(m => m.id === d.em))
+  else if (d.nw) openW(null, d.nw); else if (d.nm) openM(null, d.nm)
+  else {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Naozaj zmazať?'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Zmazať' } }, 4000); return }
+    if (!navigator.onLine) { b.textContent = 'Si offline'; return }
+    try {
+      if (d.dw) { await db.deleteWorkout(d.dw); await reload('workouts') } else { await db.deleteMeasure(d.dm); await reload('measures') }
+    } catch (err) { b.textContent = 'Nepodarilo sa' }
+  }
+})
+
+/* routing + render */
+function render() {
+  if (!ready) return
+  renderFilters()
+  document.querySelectorAll('.tabs a,.bnav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
+  ['prehlad', 'kalendar', 'miery', 'plan'].forEach(t => $('#v-' + t).hidden = t !== st.tab)
+  $('#bAdd').hidden = $('#addW').hidden = $('#addM').hidden = !canWrite
+  if (st.tab === 'prehlad') overview(); else if (st.tab === 'kalendar') calendar(); else if (st.tab === 'plan') plan(); else measures()
+}
+const route = () => { const h = location.hash.slice(1); st.tab = ['prehlad', 'kalendar', 'miery', 'plan'].includes(h) ? h : 'prehlad'; render() }
+window.addEventListener('hashchange', route)
+
+/* ---------- dáta ---------- */
+const setStatus = t => { $('#status').textContent = t }
+async function reload(which) {
+  try {
+    const all = !which
+    const jobs = []
+    if (all || which === 'people') jobs.push(db.listPeople().then(p => { if (p.length) { PEOPLE = p.map(x => x.name); PCOL = Object.fromEntries(p.map(x => [x.name, x.color])) } }))
+    if (all || which === 'workouts') jobs.push(db.listWorkouts().then(v => W = v))
+    if (all || which === 'measures') jobs.push(db.listMeasures().then(v => M = v))
+    if (all || which === 'plans') jobs.push(db.getPlan().then(v => PLAN = v))
+    await Promise.all(jobs)
+    setStatus(navigator.onLine ? '' : offlineMsg)
+  } catch (err) {
+    setStatus(navigator.onLine ? 'Dáta sa nepodarilo načítať (' + errText(err) + '). Skúšam znova…' : offlineMsg)
+    clearTimeout(reload.t); reload.t = setTimeout(() => reload(), 8000)
+  }
+  render()
+}
+const pending = {}
+function onLive(table, status) {
+  if (table === '_status') { if (status === 'SUBSCRIBED') reload(); return }
+  clearTimeout(pending[table]); pending[table] = setTimeout(() => reload(table), 250)
+}
+window.addEventListener('online', () => { setStatus(''); if (ready) reload() })
+window.addEventListener('offline', () => setStatus(offlineMsg))
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) reload() })
+
+/* ---------- prihlásenie ---------- */
+const CFG_KEY = 'td-cfg'
+function getCfg() {
+  const envUrl = import.meta.env.VITE_SUPABASE_URL, envKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(CFG_KEY) || '{}') } catch (e) { }
+  const url = envUrl || saved.url, key = envKey || saved.key
+  return url && key ? { url, key } : null
+}
+function screen(name) {
+  const inApp = name === 'app'
+  $('#app').hidden = !inApp; $('#auth').hidden = inApp
+  document.body.classList.toggle('in', inApp)
+  $('#fCfg').hidden = name !== 'cfg'; $('#fA').hidden = name !== 'login'; $('#noAccess').hidden = name !== 'noaccess'
+  $('#aSub').textContent = name === 'cfg' ? 'Ešte treba pripojiť databázu Supabase.' : name === 'noaccess' ? 'Prihlásenie prebehlo, ale…' : 'Prihlás sa e-mailom, ktorý je v zozname partie.'
+}
+let signUpMode = false
+function setMode(up) {
+  signUpMode = up
+  $('#aGo').textContent = up ? 'Vytvoriť účet' : 'Prihlásiť sa'
+  $('#aMode').textContent = up ? 'Už mám účet – prihlásiť' : 'Nemám účet – vytvoriť'
+  $('#aPass').autocomplete = up ? 'new-password' : 'current-password'
+  $('#aErr').textContent = ''
+}
+$('#aMode').onclick = () => setMode(!signUpMode)
+const authMsg = err => {
+  const m = (err && err.message) || ''
+  if (/invalid login/i.test(m)) return 'Nesprávny e-mail alebo heslo.'
+  if (/not confirmed/i.test(m)) return 'E-mail ešte nie je potvrdený – pozri si schránku a klikni na odkaz.'
+  if (/already registered|already exists/i.test(m)) return 'Tento e-mail už má účet, prihlás sa.'
+  if (/password/i.test(m) && /least|short|weak/i.test(m)) return 'Heslo je príliš krátke alebo slabé (aspoň 6 znakov).'
+  if (/fetch|network/i.test(m)) return 'Nedá sa spojiť so serverom. Skontroluj internet.'
+  return 'Nepodarilo sa: ' + (m || 'neznáma chyba')
+}
+$('#fA').onsubmit = async e => {
+  e.preventDefault()
+  const email = $('#aEmail').value.trim(), pass = $('#aPass').value
+  $('#aErr').textContent = ''
+  await busy($('#aGo'), async () => {
+    try {
+      if (signUpMode) {
+        const s = await db.signUp(email, pass)
+        if (!s) { setMode(false); $('#aErr').textContent = 'Účet je vytvorený. Potvrď ho cez odkaz v e-maile a potom sa prihlás.' }
+      } else await db.signIn(email, pass)
+    } catch (err) { $('#aErr').textContent = authMsg(err) }
+  })
+}
+$('#fCfg').onsubmit = e => {
+  e.preventDefault()
+  const url = $('#cUrl').value.trim().replace(/\/(rest\/v1\/?)?$/, ''), key = $('#cKey').value.trim()
+  if (/^sb_secret_/.test(key) || /service_role/.test(key)) return $('#cErr').textContent = 'Toto je tajný kľúč – sem patrí publishable (sb_publishable_…).'
+  try { localStorage.setItem(CFG_KEY, JSON.stringify({ url, key })) } catch (err) { }
+  location.reload()
+}
+const doLogout = async () => { try { await db.signOut() } catch (e) { } }
+$('#logout').onclick = doLogout
+$('#naOut').onclick = doLogout
+$('#naRetry').onclick = () => enter()
+
+let entering = false
+async function enter() {
+  if (entering) return; entering = true
+  try {
+    let member
+    try { member = await db.isMember() } catch (err) {
+      screen('app'); ready = true; route(); setStatus(navigator.onLine ? 'Nedá sa overiť prístup (' + errText(err) + ').' : offlineMsg); return
+    }
+    if (!member) {
+      const s = await db.getSession()
+      $('#naMsg').textContent = `Účet ${s?.user?.email || ''} zatiaľ nemá prístup k denníku.`
+      screen('noaccess'); return
+    }
+    screen('app'); ready = true; route()
+    setStatus('Načítavam…')
+    await reload()
+    db.subscribe(onLive)
+  } finally { entering = false }
+}
+function leave() {
+  db.unsubscribe(); ready = false; W = []; M = []; PLAN = null; close()
+  $('#aPass').value = ''; setMode(false); screen('login')
+}
+
+async function boot() {
+  const cfg = getCfg()
+  if (!cfg) {
+    $('#cUrl').value = import.meta.env.VITE_SUPABASE_URL || ''
+    screen('cfg'); return
+  }
+  db.initDb(cfg.url, cfg.key, { native: NATIVE })
+  let session = null
+  try { session = await db.getSession() } catch (e) { }
+  db.onAuth((ev, s) => {
+    if (ev === 'SIGNED_OUT') leave()
+    else if (ev === 'SIGNED_IN' && !ready) setTimeout(enter, 0)
+  })
+  if (session) enter(); else screen('login')
+}
+
+/* ---------- Android / PWA ---------- */
+async function nativeSetup() {
+  try {
+    // horná lišta je vždy na modrom pozadí → svetlé ikony; spodná sa riadi témou systému
+    await SystemBars.setStyle({ style: SystemBarsStyle.Dark, bar: SystemBarType.StatusBar })
+    await SystemBars.setStyle({ style: SystemBarsStyle.Default, bar: SystemBarType.NavigationBar })
+  } catch (e) { }
+  try {
+    const { App } = await import('@capacitor/app')
+    App.addListener('backButton', () => {
+      if (anyOpen()) close()
+      else if (ready && st.tab !== 'prehlad') location.hash = '#prehlad'
+      else App.exitApp()
+    })
+  } catch (e) { }
+}
+if (NATIVE) nativeSetup()
+else if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true })).catch(() => { })
+}
+
+boot()
