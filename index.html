@@ -93,7 +93,14 @@
   <section id="v-plan" hidden>
     <div style="padding:22px 0 8px"><h2 id="pTitle">Tréningový plán</h2><p class="note" id="pNote"></p></div>
     <div class="grid2" id="pDays"></div>
-    <div class="panel" id="pRules" style="margin-bottom:30px"></div>
+    <div class="panel" id="pRules" style="margin-bottom:22px"></div>
+    <div class="panel" id="pLib" style="margin-bottom:30px">
+      <h2>Návody na cviky</h2>
+      <p class="sub">Pre začiatočníkov: ako cvik vyzerá, čo presne robiť a na čo si dať pozor. Ťukni na cvik.</p>
+      <details class="basics"><summary>Základy pre začiatočníkov</summary><div id="lBasics"></div></details>
+      <div class="chips" id="lCats"></div>
+      <div class="lgrid" id="lGrid"></div>
+    </div>
   </section>
 
   <section id="v-miery" hidden>
@@ -123,6 +130,8 @@
   <p class="note">Bez API kľúča: <button type="button" class="linkb" id="dPrompt">skopíruj návod pre Claude</button>, vlož ho do chatu s Claude (aj v mobile), opíš tréning a odpoveď vlož sem cez 📋.</p>
   <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button><button class="btn" id="dGo">Spracovať</button></div>
 </form></div>
+
+<div class="ov" id="ovG"><div class="modal" id="gBody"></div></div>
 
 <div class="ov" id="ovS"><form class="modal" id="fS">
   <h2>Nastavenia</h2>

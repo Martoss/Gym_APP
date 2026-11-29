@@ -122,6 +122,39 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 .newex{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--coral);border-radius:6px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .logout+.logout{margin-left:4px}
 
+/* návody na cviky */
+.fg{width:100%;height:auto;display:block}
+.fg line{stroke-linecap:round}
+.fg-near{stroke:var(--ink);stroke-width:5}
+.fg-far{stroke:var(--mute);stroke-width:5;opacity:.75}
+.fg-head{fill:var(--ink)}
+.fg-tool{fill:var(--coral)}
+.fg-hole{fill:var(--card)}
+.fg-prop{fill:var(--line)}
+.fg-prop-l{stroke:var(--line);stroke-width:3}
+.fg-floor{stroke:var(--line);stroke-width:2}
+.fg-cable{stroke:var(--blue);stroke-width:1.5}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lcard{background:var(--bg);border:0;border-radius:14px;padding:8px;text-align:left;cursor:pointer;display:grid;gap:4px;color:var(--ink)}
+.lcard b{font-size:14px;line-height:1.25}
+.lcard span{font-size:12px;color:var(--mute)}
+.lcard:focus-visible{outline:3px solid var(--coral)}
+.basics{background:var(--bg);border-radius:12px;padding:10px 14px}
+.basics summary{font-weight:700;cursor:pointer}
+.basics dl{margin:8px 0 0;display:grid;gap:8px}
+.basics dt{font-weight:700;font-size:15px}
+.basics dd{margin:0;font-size:14px;color:var(--mute)}
+.pex.has{cursor:pointer;border:0;background:none;text-align:left;width:100%;color:var(--ink);font:inherit}
+.pex.has b::after{content:' · návod ›';font-weight:600;font-size:12px;color:var(--blue)}
+.gfig{background:var(--card);border-radius:16px;padding:6px}
+.gfig2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gfig2 figure{margin:0;background:var(--card);border-radius:12px;padding:4px;text-align:center;font-size:13px;color:var(--mute)}
+#gBody ol,#gBody ul{margin:0;padding-left:22px;display:grid;gap:6px}
+#gBody h3{margin-bottom:6px}
+.gtip{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:15px}
+.gmeta{display:flex;flex-wrap:wrap;gap:6px}
+.gmeta span{font-size:13px;background:var(--card);border-radius:999px;padding:3px 10px;color:var(--mute)}
+
 /* prihlásenie */
 .auth{min-height:100svh;background:var(--band);display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
 .authcard{background:var(--bg);border-radius:20px;padding:24px 20px;width:min(420px,100%);display:grid;gap:14px}

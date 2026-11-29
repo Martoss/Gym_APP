@@ -58,6 +58,20 @@ Adriánek, Martínek, Patrik
 - Tlaky s jednoručkami na šikmej lavici
 - Zhyby
 - Airbike intervaly
+- Tlaky s jednoručkami na rovnej lavici
+- Bicepsový zdvih s jednoručkami
+- Kladivové zdvihy s jednoručkami
+- Veslovanie s jednoručkou v predklone
+- Goblet drep s jednoručkou
+- Výpady s jednoručkami
+- Rumunský mŕtvy ťah s jednoručkami
+- Francúzsky tlak s jednoručkou
+
+Podľa náradia (v appke majú návody pre začiatočníkov):
+**Jednoručky:** Tlaky s jednoručkami nad hlavu, Upažovanie s jednoručkami, Krčenie ramien s jednoručkami, Tlaky s jednoručkami na šikmej lavici, Tlaky s jednoručkami na rovnej lavici, Bicepsový zdvih s jednoručkami, Kladivové zdvihy s jednoručkami, Veslovanie s jednoručkou v predklone, Goblet drep s jednoručkou, Výpady s jednoručkami, Rumunský mŕtvy ťah s jednoručkami, Francúzsky tlak s jednoručkou
+**Činka:** Drep s veľkou činkou v klietke, Bench press, Rumunský mŕtvy ťah s veľkou činkou, Bicepsový zdvih s EZ tyčou
+**Stroje a kladky:** Tricepsové sťahovanie na kladke, Sťahovanie hornej kladky na hrudník, Veslovanie na dolnej kladke, Leg press, Hack drep, Predkopávanie na stroji, Zakopávanie na stroji
+**Vlastná váha:** Plank, Hyperextenzie, Zhyby, Airbike intervaly
 
 Nepoužívaj staré názvy: „Tricepsové stláčanie na kladke“ → „Tricepsové sťahovanie na kladke“, „Hyperextenzie na rímskej lavici“ → „Hyperextenzie“.
 Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „nový cvik“. Ak má používateľ v chate novší

@@ -18,6 +18,8 @@ import '@fontsource/archivo/latin-ext-900.css'
 import './style.css'
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import * as db from './db.js'
+import { EXERCISES, CATS, BASICS, byName } from './exercises.js'
+import { figureSVG } from './figure.js'
 import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
 
 const NATIVE = Capacitor.isNativePlatform()
@@ -243,10 +245,53 @@ $('#mChips').onclick = e => { const b = e.target.closest('[data-mt]'); if (b) { 
 
 /* plan */
 function lastKg(n, who) { const x = W.filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1); for (const w of x) { const e = (w.exercises || []).find(e => (e.n || '').trim() === n && Number(e.kg)); if (e) return e.kg } return '' }
+/* knižnica cvikov a návody */
+let libCat = 'Všetky'
+const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { return false } }
+function renderLib() {
+  $('#lBasics').innerHTML = '<dl>' + BASICS.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') + '</dl>'
+  $('#lCats').innerHTML = ['Všetky', ...CATS].map(c => `<button type="button" class="chip${libCat === c ? ' on' : ''}" data-lcat="${esc(c)}">${esc(c)}</button>`).join('')
+  $('#lGrid').innerHTML = EXERCISES.filter(e => libCat === 'Všetky' || e.cat === libCat)
+    .map(e => `<button type="button" class="lcard" data-guide="${esc(e.n)}">${figureSVG(e, 'end')}<b>${esc(e.n)}</b><span>${esc(e.muscles)}</span></button>`).join('')
+}
+$('#lCats').onclick = e => { const b = e.target.closest('[data-lcat]'); if (b) { libCat = b.dataset.lcat; renderLib() } }
+function lastKgFor(n) {
+  const me = ai.getMe(), who = me ? [me] : names()
+  const x = [...W].filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1)
+  for (const w of x) { const e = (w.exercises || []).find(e => exName(e.n) === n && Number(e.kg)); if (e) return { kg: e.kg, date: w.date } }
+  return null
+}
+function openGuide(n) {
+  const g = byName[n]; if (!g) return
+  const last = lastKgFor(n)
+  const fig = reduceMotion()
+    ? `<div class="gfig2"><figure>${figureSVG(g, 'start')}1. začiatok</figure><figure>${figureSVG(g, 'end')}2. koniec</figure></div>`
+    : `<div class="gfig">${figureSVG(g, 'anim')}</div>`
+  $('#gBody').innerHTML = `<h2>${esc(g.n)}</h2>
+    <div class="gmeta"><span>${esc(g.cat)}</span><span>${esc(g.muscles)}</span></div>
+    ${fig}
+    <p class="note" style="margin:0"><b>Náradie:</b> ${esc(g.eq)}</p>
+    <div><h3>Ako na to</h3><ol>${g.how.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
+    <div><h3>Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
+    <div class="gtip"><b>Tip pre začiatočníka:</b> ${esc(g.tip)}${last ? `<br><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})` : ''}</div>
+    <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button>${canWrite ? `<button type="button" class="btn" data-gadd="${esc(g.n)}">+ Zapísať do tréningu</button>` : ''}</div>`
+  $('#gBody').querySelector('[data-close]').onclick = close
+  open('#ovG')
+}
+document.body.addEventListener('click', e => {
+  const b = e.target.closest('[data-guide],[data-gadd]'); if (!b) return
+  if (b.dataset.guide) return openGuide(b.dataset.guide)
+  const n = b.dataset.gadd, me = ai.getMe()
+  const who = st.who !== 'all' ? [st.who] : me ? [me] : PEOPLE.slice(0, 2)
+  const last = lastKgFor(n)
+  close(); openW({ date: today(), who, type: byName[n].cat === 'Vlastná váha' && /Airbike/.test(n) ? 'Kardio' : 'Silový', minutes: 60, intensity: 'Stredná', note: '', exercises: [{ n, s: '3', r: '10', kg: last ? last.kg : '' }] })
+})
+
 function plan() {
+  renderLib()
   if (!PLAN || !Array.isArray(PLAN.days)) { $('#pTitle').textContent = 'Tréningový plán'; $('#pNote').textContent = 'Plán zatiaľ nie je pripravený.'; $('#pDays').innerHTML = ''; $('#pRules').hidden = true; return }
   $('#pTitle').textContent = PLAN.title || 'Tréningový plán'; $('#pNote').textContent = PLAN.intro || ''
-  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => `<div class="pex"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}</div>`).join('')}</div>${canWrite && ready ? `<button class="btn" data-plan="${i}">Zapísať tento tréning</button>` : ''}</div>`).join('')
+  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => { const g = byName[exName(e.n)], tag = g ? 'button' : 'div'; return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}</${tag}>` }).join('')}</div>${canWrite && ready ? `<button class="btn" data-plan="${i}">Zapísať tento tréning</button>` : ''}</div>`).join('')
   $('#pRules').hidden = !(PLAN.rules && PLAN.rules.length); $('#pRules').innerHTML = '<h2>Ako s plánom pracovať</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + (PLAN.rules || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
 }
 document.body.addEventListener('click', e => {
@@ -281,7 +326,7 @@ function openW(w, date) {
   editW = w && w.id ? w.id : null; $('#fWt').textContent = editW ? 'Upraviť tréning' : 'Nový tréning'
   $('#wDate').value = w ? w.date : (date || today()); wWho = w ? [...(w.who || [])] : (st.who !== 'all' ? [st.who] : [...PEOPLE]); wType = w ? w.type : 'Silový'; wInt = w ? w.intensity : 'Stredná'
   wPay = w && w.paidBy || ''; $('#wAmt').value = w && w.paid != null ? w.paid : ''; $('#wMin').value = w ? w.minutes : 60; $('#wMinO').textContent = $('#wMin').value + ' min'; $('#wNote').value = w ? w.note || '' : ''
-  $('#exList').innerHTML = [...new Set(W.flatMap(x => (x.exercises || []).map(e => e.n)).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')
+  $('#exList').innerHTML = [...new Set([...W.flatMap(x => (x.exercises || []).map(e => exName(e.n))), ...EXERCISES.map(e => e.n)].filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')
   $('#exRows').innerHTML = ''; ((w && w.exercises && w.exercises.length) ? w.exercises : [{}]).forEach(exRow)
   $('#wErr').textContent = ''; wChips(); open('#ovW')
 }
@@ -367,6 +412,7 @@ function dCtx() {
     if (!ex[n]) ex[n] = { n, kg: '', date: '' }
     if (!ex[n].kg && Number(e.kg)) { ex[n].kg = e.kg; ex[n].date = w.date }
   }))
+  EXERCISES.forEach(e => { if (!ex[e.n]) ex[e.n] = { n: e.n, kg: '', date: '' } })   // knižnica cvikov = platné názvy
   return { today: today(), me: ai.getMe(), people: names(), exercises: Object.values(ex).slice(0, 200), plan: PLAN, recent: byDate.slice(0, 5) }
 }
 const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(pd(s))
@@ -380,6 +426,7 @@ function normalizeEntries(r, warn) {
   const addEx = n => { n = exName(n); if (n && !exMap.has(fold(n))) exMap.set(fold(n), n) }
   W.forEach(w => (w.exercises || []).forEach(e => addEx(e.n)));
   ((PLAN && PLAN.days) || []).forEach(d => (d.ex || []).forEach(e => addEx(e.n)))
+  EXERCISES.forEach(e => addEx(e.n))
   const typeMap = new Map(TYPES.map(([t]) => [fold(t), t])), intMap = new Map(INT.map(t => [fold(t), t]))
   const person = n => {
     const t = String(n || '').trim(); if (!t) return ''
@@ -426,7 +473,7 @@ const msg = (el, t, ok) => { el.textContent = t; el.classList.toggle('ok', !!ok)
 function dRender() {
   const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
   let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
-  const known = new Set([...W.flatMap(w => (w.exercises || []).map(e => exName(e.n))), ...((PLAN && PLAN.days) || []).flatMap(d => (d.ex || []).map(e => exName(e.n)))])
+  const known = new Set([...W.flatMap(w => (w.exercises || []).map(e => exName(e.n))), ...((PLAN && PLAN.days) || []).flatMap(d => (d.ex || []).map(e => exName(e.n))), ...EXERCISES.map(e => e.n)])
   const isNew = n => !known.has(exName(n))
   h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date), isNew)).join('')
   h += dPend.measures.map((m, i) => mCard(m, act('m', i), nice(m.date))).join('')

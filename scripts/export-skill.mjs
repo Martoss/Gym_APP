@@ -18,7 +18,9 @@ const people = [...seed.matchAll(/\('([^']+)',\s*'#[0-9a-fA-F]{6}'\)/g)].map(m =
 const main = readFileSync(join(ROOT, 'src/main.js'), 'utf8')
 const aliasSrc = (main.match(/const EX_ALIAS = (\{[^\n]*\})/) || [])[1] || '{}'
 const alias = JSON.parse(aliasSrc.replace(/'/g, '"'))
-const planEx = [...new Set(plan.days.flatMap(d => d.ex.map(e => e.n)))]
+const { EXERCISES, CATS } = await import(pathToFileURL(join(ROOT, 'src/exercises.js')).href)
+const planEx = [...new Set([...plan.days.flatMap(d => d.ex.map(e => e.n)), ...EXERCISES.map(e => e.n)])]
+const byCat = CATS.map(c => `**${c}:** ` + EXERCISES.filter(e => e.cat === c).map(e => e.n).join(', ')).join('\n')
 
 const md = `---
 name: treningovy-zapis
@@ -48,6 +50,9 @@ ${people.join(', ')}
 
 ## Cviky z histórie (platné názvy)
 ${planEx.map(n => '- ' + n).join('\n')}
+
+Podľa náradia (v appke majú návody pre začiatočníkov):
+${byCat}
 ${Object.keys(alias).length ? '\nNepoužívaj staré názvy: ' + Object.entries(alias).map(([o, n]) => `„${o}“ → „${n}“`).join(', ') + '.' : ''}
 Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „nový cvik“. Ak má používateľ v chate novší
 „návod pre Claude“ z appky (obsahuje aj cviky z histórie), jeho zoznam cvikov má prednosť.
