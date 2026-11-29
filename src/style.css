@@ -106,6 +106,7 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 .step button{width:40px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;font-size:20px;font-weight:700}
 .foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .err{color:var(--coral);font-weight:600;font-size:15px;min-height:1em}
+.err.ok{color:var(--blue)}
 [hidden]{display:none!important}
 .bnav{display:none}
 
@@ -114,6 +115,8 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 .btn.mic{min-height:56px;font-size:17px}
 .btn.mic.rec{background:var(--coral);color:#fff}
 #dOut{display:grid;gap:10px}
+.dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.linkb{background:none;border:0;padding:0;color:var(--blue);font-weight:700;text-decoration:underline;cursor:pointer;font-size:inherit}
 #dOut .q{background:var(--soft);border-radius:12px;padding:10px 12px;font-weight:600}
 #dOut .entry{background:var(--card)}
 .newex{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--coral);border-radius:6px;padding:0 6px;margin-left:4px;vertical-align:1px}

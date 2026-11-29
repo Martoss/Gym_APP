@@ -370,13 +370,59 @@ function dCtx() {
   return { today: today(), me: ai.getMe(), people: names(), exercises: Object.values(ex).slice(0, 200), plan: PLAN, recent: byDate.slice(0, 5) }
 }
 const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(pd(s))
-const fixW = w => ({
-  ...w, date: isoOk(w.date) ? w.date : today(), who: [...new Set((w.who || []).map(s => s.trim()).filter(Boolean))],
-  minutes: Math.min(600, Math.max(5, Math.round(Number(w.minutes) || 60))),
-  exercises: (w.exercises || []).filter(e => (e.n || '').trim()).map(e => ({ n: exName(e.n), s: String(e.s || ''), r: String(e.r || ''), kg: String(e.kg || '').replace(',', '.') })),
-  paidBy: w.paidBy || '', paid: w.paid == null || isNaN(w.paid) ? null : Number(w.paid), note: w.note || '',
-})
-const fixM = m => ({ ...m, date: isoOk(m.date) ? m.date : today(), note: m.note || '' })
+// "0" = dnes, "-1" = včera …; inak YYYY-MM-DD; čokoľvek iné = dnes
+const resolveDate = v => { const s = String(v ?? '').trim(); if (isoOk(s)) return s; if (/^[+-]?\d{1,3}$/.test(s)) return iso(add(new Date(), Number(s))); return today() }
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const numOrNull = v => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return isNaN(n) ? null : n }
+/** Zjednotí výstup z Claude (API alebo vložený kód z chatu): mená, typ, intenzitu, názvy cvikov, dátumy. */
+function normalizeEntries(r, warn) {
+  const exMap = new Map(), pplMap = new Map(names().map(n => [fold(n), n]))
+  const addEx = n => { n = exName(n); if (n && !exMap.has(fold(n))) exMap.set(fold(n), n) }
+  W.forEach(w => (w.exercises || []).forEach(e => addEx(e.n)));
+  ((PLAN && PLAN.days) || []).forEach(d => (d.ex || []).forEach(e => addEx(e.n)))
+  const typeMap = new Map(TYPES.map(([t]) => [fold(t), t])), intMap = new Map(INT.map(t => [fold(t), t]))
+  const person = n => {
+    const t = String(n || '').trim(); if (!t) return ''
+    const hit = pplMap.get(fold(t)); if (!hit) warn.add(`Neznáme meno „${t}“ – skontroluj ho cez Upraviť.`)
+    return hit || t
+  }
+  const workouts = (r.workouts || []).map(w => {
+    let type = typeMap.get(fold(w.type))
+    if (!type) { type = w.type ? 'Iné' : 'Silový'; if (w.type) warn.add(`Neznámy typ „${w.type}“ – dal som Iné.`) }
+    const who = [...new Set((Array.isArray(w.who) ? w.who : [w.who]).map(person).filter(Boolean))]
+    return {
+      date: resolveDate(w.date), who, type, intensity: intMap.get(fold(w.intensity)) || 'Stredná',
+      minutes: Math.min(600, Math.max(5, Math.round(Number(w.minutes) || 60))),
+      exercises: (w.exercises || []).filter(e => e && String(e.n || '').trim()).map(e => {
+        const n = exName(e.n); return { n: exMap.get(fold(n)) || n, s: String(e.s ?? ''), r: String(e.r ?? ''), kg: String(e.kg ?? '').replace(',', '.') }
+      }),
+      paidBy: person(w.paidBy), paid: numOrNull(w.paid), note: String(w.note || ''),
+    }
+  })
+  const measures = (r.measures || []).map(m => {
+    const o = { date: resolveDate(m.date), who: person(m.who), note: String(m.note || '') }
+    MET.forEach(([k]) => { o[k] = numOrNull(m[k]) })
+    return o
+  }).filter(m => MET.some(([k]) => m[k] != null))
+  return { workouts, measures }
+}
+/** Nájde v texte JSON kód z chatu ({"td":1,"workouts":[…],"measures":[…]}); inak null. */
+function parseImport(text) {
+  const s = text.indexOf('{'), e = text.lastIndexOf('}'); if (s < 0 || e <= s) return null
+  let o; try { o = JSON.parse(text.slice(s, e + 1).replace(/[“”]/g, '"')) } catch (err) { return null }
+  if (!o || !(Array.isArray(o.workouts) || Array.isArray(o.measures))) return null
+  o.__q = text.slice(e + 1).replace(/`{3}/g, '').trim().slice(0, 300)   // otázka od Claude pod blokom kódu
+  return o
+}
+async function clipRead() {
+  if (NATIVE) { try { const { Clipboard } = await import('@capacitor/clipboard'); return (await Clipboard.read()).value || '' } catch (e) { } }
+  try { return await navigator.clipboard.readText() } catch (e) { return null }
+}
+async function clipWrite(t) {
+  if (NATIVE) { try { const { Clipboard } = await import('@capacitor/clipboard'); await Clipboard.write({ string: t }); return true } catch (e) { } }
+  try { await navigator.clipboard.writeText(t); return true } catch (e) { return false }
+}
+const msg = (el, t, ok) => { el.textContent = t; el.classList.toggle('ok', !!ok) }
 function dRender() {
   const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
   let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
@@ -388,31 +434,49 @@ function dRender() {
   if (n) h += `<button type="button" class="btn coral" id="dSaveAll">${n === 1 ? 'Uložiť' : `Uložiť všetko (${n})`}</button>`
   $('#dOut').innerHTML = h
 }
-function openD() {
-  if (!ai.getKey() || !ai.getMe()) return openS('Na diktovanie si vyber, kto si, a zadaj svoj Claude API kľúč.', true)
-  $('#dErr').textContent = ''; dRender(); open('#ovD')
-}
+function openD() { msg($('#dErr'), ''); dRender(); open('#ovD') }
 function dResume() { if (dCount()) { dRender(); open('#ovD') } }
+function dShow(r, question) {
+  const warn = new Set()
+  dPend = normalizeEntries(r, warn)
+  dQuestion = [question, ...warn].filter(Boolean).join(' ') || (dCount() ? '' : 'Nenašiel som v tom žiadny tréning ani mieru.')
+  dRender()
+}
 $('#fD').onsubmit = async e => {
   e.preventDefault()
   const text = $('#dText').value.trim()
-  if (!text) return $('#dErr').textContent = 'Najprv povedz alebo napíš, čo ste robili.'
-  if (!navigator.onLine) return $('#dErr').textContent = 'Na spracovanie diktátu treba internet.'
-  $('#dErr').textContent = ''
+  if (!text) return msg($('#dErr'), 'Najprv povedz alebo napíš, čo ste robili, alebo vlož kód z chatu.')
+  msg($('#dErr'), '')
+  const imp = parseImport(text)
+  if (imp) return dShow(imp, imp.__q ? 'Claude sa pýta: ' + imp.__q : '')          // kód z chatu – spracuje sa priamo v telefóne, bez API
+  if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj svoj Claude API kľúč. Bez kľúča použi návod pre chat a vlož odpoveď cez 📋.', true)
+  if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie diktátu treba internet.')
   await busy($('#dGo'), async () => {
     $('#dGo').textContent = 'Spracúvam…'
     try {
       const m = await aiLoad()
       const r = await m.parseEntry(text, dCtx(), dSchema)
-      dPend = { workouts: r.workouts.map(fixW), measures: r.measures.map(fixM) }
-      dQuestion = r.question || (dCount() ? '' : 'Nenašiel som v tom žiadny tréning ani mieru.')
-      dRender()
-    } catch (err) { $('#dErr').textContent = err.message || 'Spracovanie zlyhalo.' }
+      dShow(r, r.question)
+    } catch (err) { msg($('#dErr'), err.message || 'Spracovanie zlyhalo.') }
     finally { $('#dGo').textContent = 'Spracovať' }
   })
 }
+$('#dPaste').onclick = async () => {
+  const t = await clipRead()
+  if (!t || !t.trim()) { msg($('#dErr'), 'Schránka je prázdna alebo sa nedá prečítať – podrž prst v poli nižšie a daj Prilepiť.'); $('#dText').focus(); return }
+  $('#dText').value = t.trim()
+  if (parseImport(t)) $('#fD').requestSubmit()
+  else msg($('#dErr'), 'V schránke nie je kód z chatu. Ak je to opis tréningu, ťukni na Spracovať.')
+}
+async function copyPrompt(el) {
+  if (!ai.getMe()) return openS('Najprv vyber, kto si – návod to potrebuje, aby vedel, kto je „ja“.')
+  const ok = await clipWrite((await import('./prompt.js')).chatPrompt(dCtx()))
+  msg(el, ok ? 'Návod je skopírovaný. Vlož ho do nového chatu s Claude, potom opíš tréning.' : 'Kopírovanie zlyhalo.', ok)
+}
+$('#dPrompt').onclick = () => copyPrompt($('#dErr'))
 $('#dOut').onclick = async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset
+  $('#dErr').classList.remove('ok')
   if (d.dpw != null) { const w = dPend.workouts.splice(Number(d.dpw), 1)[0]; close(); openW(w) }
   else if (d.dpm != null) { const m = dPend.measures.splice(Number(d.dpm), 1)[0]; close(); openM(m) }
   else if (d.dxw != null) { dPend.workouts.splice(Number(d.dxw), 1); dRender() }
@@ -480,6 +544,7 @@ $('#fS').onsubmit = e => {
   ai.setMe(sMe); close()
   if (sThenDict && ai.getKey()) openD()
 }
+$('#sPrompt').onclick = () => { if (sMe) ai.setMe(sMe); copyPrompt($('#sErr')) }
 $('#openS').onclick = () => openS()
 $('#cD').onclick = () => { close(); openD() }
 $('#addD').onclick = () => openD()

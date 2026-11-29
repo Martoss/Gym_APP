@@ -115,11 +115,12 @@
 <div class="ov" id="ovC"><div class="modal sheet"><h2>Čo zapíšeme?</h2><button class="btn dict" id="cD">🎤 Nadiktovať</button><button class="btn" id="cW">Tréning</button><button class="btn coral" id="cM">Telesné miery</button><button class="btn ghost" data-close>Zrušiť</button></div></div>
 <div class="ov" id="ovD"><form class="modal" id="fD">
   <h2>Nadiktovať záznam</h2>
-  <p class="note">Povedz alebo napíš, čo ste robili, napr. „Dnes s Adriánom hodinu, bench 4×8 na 60, drep 4×8 na 80, platil som 8 eur.“ Pred uložením to uvidíš a môžeš upraviť.</p>
-  <button type="button" class="btn mic" id="dMic">🎤 Hovoriť</button>
+  <p class="note">Povedz alebo napíš, čo ste robili, napr. „Dnes s Adriánom hodinu, bench 4×8 na 60, drep 4×8 na 80, platil som 8 eur.“ Alebo vlož kód z chatu s Claude. Pred uložením to uvidíš a môžeš upraviť.</p>
+  <div class="dbtns"><button type="button" class="btn mic" id="dMic">🎤 Hovoriť</button><button type="button" class="btn mic" id="dPaste">📋 Vložiť z chatu</button></div>
   <textarea id="dText" rows="4" style="width:100%" placeholder="Alebo napíš sem (aj cez mikrofón na klávesnici)…"></textarea>
   <div class="err" id="dErr"></div>
   <div id="dOut"></div>
+  <p class="note">Bez API kľúča: <button type="button" class="linkb" id="dPrompt">skopíruj návod pre Claude</button>, vlož ho do chatu s Claude (aj v mobile), opíš tréning a odpoveď vlož sem cez 📋.</p>
   <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button><button class="btn" id="dGo">Spracovať</button></div>
 </form></div>
 
@@ -130,6 +131,9 @@
   <div><label class="l" for="sKey">Claude API kľúč (na diktovanie)</label>
     <input type="password" id="sKey" style="width:100%" autocomplete="off" placeholder="sk-ant-…">
     <p class="note">Každý používa vlastný kľúč z console.anthropic.com → API Keys. Uloží sa len v tomto telefóne. Jeden diktát stojí rádovo zlomky centu.</p></div>
+  <div><span class="l">Zápis cez chat s Claude (bez kľúča)</span>
+    <button type="button" class="btn ghost" id="sPrompt">📋 Skopírovať návod pre Claude</button>
+    <p class="note">Návod obsahuje mená, cviky z histórie a plán. Vlož ho do nového chatu s Claude (najlepšie do projektu, nech ho netreba vkladať zakaždým). Po pridaní nových cvikov ho skopíruj znova.</p></div>
   <div class="err" id="sErr"></div>
   <div class="foot"><button type="button" class="btn ghost" id="sDel">Zmazať kľúč</button><button class="btn" id="sSave">Uložiť</button></div>
 </form></div>
