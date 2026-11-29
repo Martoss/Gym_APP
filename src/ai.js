@@ -3,18 +3,11 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { z } from 'zod'
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod'
-import { getKey } from './aiconf.js'
-import { RULES, contextText } from './prompt.js'
+import { getKey as getKeyFor } from './aiconf.js'
+const getKey = () => getKeyFor('claude')
+import { SYSTEM, contextText } from './prompt.js'
 
 export const MODEL = 'claude-opus-5-5'
-
-const SYSTEM = `Si pomocník appky Tréningový denník pre partiu kamarátov, ktorí spolu chodia do posilňovne (Solospace Gym, Brno).
-Z voľného opisu po slovensky (často prepis hlasovej správy, môže mať preklepy a hovorové výrazy) vyrob záznamy tréningov a telesných mier.
-
-${RULES}
-- Dátum YYYY-MM-DD: predvolene dnes; "včera", "predvčerom", "v pondelok" = posledný taký deň v minulosti.
-- Ak text neobsahuje žiadny tréning ani mieru, vráť prázdne polia a do "question" napíš, čo chýba.
-- "question": krátka otázka po slovensky, len ak je niečo dôležité naozaj nejasné (napr. kto cvičil). Inak "".`
 
 const Ex = z.object({ n: z.string(), s: z.string(), r: z.string(), kg: z.string() })
 

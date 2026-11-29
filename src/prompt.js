@@ -17,6 +17,16 @@ export const RULES = `Pravidlá:
 - Miery: "vážil som 80,5" → measures s weight 80.5. Pás (waist), boky (hips), hrudník (chest), biceps, stehno (thigh) v cm; tuk (fat) v %. Nezadané hodnoty = null.
 - Nevymýšľaj cviky ani váhy, ktoré nezazneli (okrem dňa z plánu).`
 
+/** Systémové pokyny pre diktovanie cez API (Claude aj Gemini). Kontext (dátum, ľudia, cviky) ide v správe používateľa. */
+export const SYSTEM = `Si pomocník appky Tréningový denník pre partiu kamarátov, ktorí spolu chodia do posilňovne (Solospace Gym, Brno).
+Z voľného opisu po slovensky (často prepis hlasovej správy, môže mať preklepy a hovorové výrazy) vyrob záznamy tréningov a telesných mier.
+
+${RULES}
+- "type" iba: Silový, Kardio, Beh, HIIT / Kruhový, Mobilita / Strečing, Šport, Iné. "intensity" iba: Ľahká, Stredná, Ťažká.
+- Dátum YYYY-MM-DD: predvolene dnes; "včera", "predvčerom", "v pondelok" = posledný taký deň v minulosti.
+- Ak text neobsahuje žiadny tréning ani mieru, vráť prázdne polia a do "question" napíš, čo chýba.
+- "question": krátka otázka po slovensky, len ak je niečo dôležité naozaj nejasné (napr. kto cvičil). Inak "".`
+
 const DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota']
 
 /** ctx: { today, me, people[], exercises[{n,kg,date}], plan, recent[] }; withToday=false pre návod do chatu (dátum by zastaral) */

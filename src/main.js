@@ -496,13 +496,14 @@ $('#fD').onsubmit = async e => {
   msg($('#dErr'), '')
   const imp = parseImport(text)
   if (imp) return dShow(imp, imp.__q ? 'Claude sa pýta: ' + imp.__q : '')          // kód z chatu – spracuje sa priamo v telefóne, bez API
-  if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj svoj Claude API kľúč. Bez kľúča použi návod pre chat a vlož odpoveď cez 📋.', true)
+  if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj API kľúč – Gemini je zadarmo. Bez kľúča použi návod pre chat a vlož odpoveď cez 📋.', true)
   if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie diktátu treba internet.')
   await busy($('#dGo'), async () => {
     $('#dGo').textContent = 'Spracúvam…'
     try {
-      const m = await aiLoad()
-      const r = await m.parseEntry(text, dCtx(), dSchema)
+      const r = ai.getProvider() === 'gemini'
+        ? await (await import('./gemini.js')).parseEntry(text, dCtx())
+        : await (await aiLoad()).parseEntry(text, dCtx(), dSchema)
       dShow(r, r.question)
     } catch (err) { msg($('#dErr'), err.message || 'Spracovanie zlyhalo.') }
     finally { $('#dGo').textContent = 'Spracovať' }
@@ -576,19 +577,37 @@ $('#dMic').onclick = async () => {
   } catch (err) { $('#dErr').textContent = err.message || 'Rozpoznávanie reči zlyhalo.' }
   finally { btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť' }
 }
-let sMe = '', sThenDict = false
-function sChips() { $('#sMe').innerHTML = names().map(n => `<button type="button" class="chip${sMe === n ? ' on' : ''}" data-me="${esc(n)}"><i style="background:${pcol(n)}"></i>${esc(n)}</button>`).join('') }
-function sKeyHint() { const k = ai.getKey(); $('#sKey').value = ''; $('#sKey').placeholder = k ? `uložený (…${k.slice(-4)}) – nechaj prázdne` : 'sk-ant-…' }
-function openS(msg, thenDict) { sMe = ai.getMe(); sThenDict = !!thenDict; sKeyHint(); $('#sErr').textContent = msg || ''; sChips(); close(); open('#ovS') }
-$('#fS').onclick = e => { const b = e.target.closest('[data-me]'); if (b) { sMe = b.dataset.me; sChips() } }
-$('#sDel').onclick = () => { ai.setKey(''); sKeyHint(); $('#sErr').textContent = 'Kľúč je zmazaný z tohto telefónu.' }
+let sMe = '', sThenDict = false, sProv = 'claude'
+const PROV_INFO = {
+  claude: { label: 'Claude API kľúč', ph: 'sk-ant-…', note: 'Vlastný kľúč z console.anthropic.com → API Keys (platený, jeden diktát rádovo zlomky centu). Uloží sa len v tomto telefóne.' },
+  gemini: { label: 'Gemini API kľúč', ph: 'AIza…', note: 'Bezplatný kľúč z aistudio.google.com → Get API key → Create API key. Uloží sa len v tomto telefóne. Na bezplatnej úrovni môže Google texty použiť na zlepšovanie modelov.' },
+}
+function sChips() {
+  $('#sMe').innerHTML = names().map(n => `<button type="button" class="chip${sMe === n ? ' on' : ''}" data-me="${esc(n)}"><i style="background:${pcol(n)}"></i>${esc(n)}</button>`).join('')
+  $('#sProv').innerHTML = Object.entries(ai.PROVIDERS).map(([k, l]) => `<button type="button" class="chip${sProv === k ? ' on' : ''}" data-prov="${k}">${esc(l)}${ai.getKey(k) ? ' ✓' : ''}</button>`).join('')
+}
+function sKeyHint() {
+  const k = ai.getKey(sProv), info = PROV_INFO[sProv]
+  $('#sKeyL').textContent = info.label; $('#sKeyN').textContent = info.note
+  $('#sKey').value = ''; $('#sKey').placeholder = k ? `uložený (…${k.slice(-4)}) – nechaj prázdne` : info.ph
+}
+function openS(msg, thenDict) { sMe = ai.getMe(); sProv = ai.getProvider(); sThenDict = !!thenDict; sKeyHint(); msg ? msg_(msg) : msg_(''); sChips(); close(); open('#ovS') }
+const msg_ = t => msg($('#sErr'), t)
+$('#fS').onclick = e => {
+  const b = e.target.closest('[data-me],[data-prov]'); if (!b) return
+  if (b.dataset.me) sMe = b.dataset.me; else { sProv = b.dataset.prov; sKeyHint() }
+  sChips()
+}
+$('#sDel').onclick = () => { ai.setKey('', sProv); sKeyHint(); sChips(); msg_(`${PROV_INFO[sProv].label} je zmazaný z tohto telefónu.`) }
 $('#fS').onsubmit = e => {
   e.preventDefault()
   const k = $('#sKey').value.trim()
-  if (k && (k.length < 20 || /^sb_|^eyJ/.test(k))) return $('#sErr').textContent = 'Toto nevyzerá ako Claude API kľúč (začína sa sk-ant-).'
-  if (!sMe) return $('#sErr').textContent = 'Vyber, kto si.'
-  if (k) ai.setKey(k)
-  ai.setMe(sMe); close()
+  if (k && (k.length < 20 || /^sb_|^eyJ/.test(k))) return msg_(`Toto nevyzerá ako ${PROV_INFO[sProv].label} (začína sa ${PROV_INFO[sProv].ph}).`)
+  if (k && sProv === 'claude' && /^AIza/.test(k)) return msg_('Toto je Gemini kľúč – hore vyber „Gemini (zadarmo)“.')
+  if (k && sProv === 'gemini' && /^sk-ant-/.test(k)) return msg_('Toto je Claude kľúč – hore vyber „Claude“.')
+  if (!sMe) return msg_('Vyber, kto si.')
+  if (k) ai.setKey(k, sProv)
+  ai.setProvider(sProv); ai.setMe(sMe); close()
   if (sThenDict && ai.getKey()) openD()
 }
 $('#sPrompt').onclick = () => { if (sMe) ai.setMe(sMe); copyPrompt($('#sErr')) }
