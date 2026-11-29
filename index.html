@@ -59,6 +59,7 @@
   </div>
 </header>
 <main class="wrap">
+  <div class="upd" id="upd" hidden><span id="updT"></span><button type="button" class="btn coral" id="updGo">Aktualizovať</button></div>
   <section class="filters">
     <div class="frow"><b>Obdobie</b><div class="chips" id="per"></div>
       <div class="range" id="cust" hidden><input type="date" id="from" aria-label="Od"><span>až</span><input type="date" id="to" aria-label="Do"></div></div>
@@ -144,6 +145,9 @@
   <div><span class="l">Zápis cez chat (bez kľúča)</span>
     <button type="button" class="btn ghost" id="sPrompt">📋 Skopírovať návod pre chat</button>
     <p class="note">Návod obsahuje mená, cviky z histórie a plán. Vlož ho do chatu s Claude (najlepšie do projektu) alebo do AI Studio ako System instructions. Po pridaní nových cvikov ho skopíruj znova.</p></div>
+  <div><span class="l">Aktualizácie</span>
+    <p class="note" id="sVer" style="margin:0 0 8px"></p>
+    <button type="button" class="btn ghost" id="sUpd">🔄 Skontrolovať aktualizácie</button></div>
   <div class="err" id="sErr"></div>
   <div class="foot"><button type="button" class="btn ghost" id="sDel">Zmazať kľúč</button><button class="btn" id="sSave">Uložiť</button></div>
 </form></div>

@@ -110,6 +110,11 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 [hidden]{display:none!important}
 .bnav{display:none}
 
+/* aktualizácia */
+.upd{background:var(--soft);border-radius:14px;padding:10px 12px;margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}
+.upd span{flex:1;min-width:180px}
+.upd small{display:block;color:var(--mute);font-size:13px}
+
 /* diktovanie */
 .btn.dict,.btn.mic{background:var(--ink);color:var(--bg)}
 .btn.mic{min-height:56px;font-size:17px}

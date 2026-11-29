@@ -610,7 +610,10 @@ function sKeyHint() {
   $('#sKeyL').textContent = info.label; $('#sKeyN').textContent = info.note
   $('#sKey').value = ''; $('#sKey').placeholder = k ? `uložený (…${k.slice(-4)}) – nechaj prázdne` : info.ph
 }
-function openS(msg, thenDict) { sMe = ai.getMe(); sProv = ai.getProvider(); sThenDict = !!thenDict; sKeyHint(); msg ? msg_(msg) : msg_(''); sChips(); close(); open('#ovS') }
+function openS(msg, thenDict) {
+  sMe = ai.getMe(); sProv = ai.getProvider(); sThenDict = !!thenDict; sKeyHint(); msg ? msg_(msg) : msg_(''); sChips(); close(); open('#ovS')
+  appInfo().then(i => { $('#sVer').textContent = i ? `Nainštalovaná verzia ${i.version} (build ${i.build}). Appka sama hľadá nové verzie pri spustení.` : 'Webová verzia – aktualizuje sa sama.' })
+}
 const msg_ = t => msg($('#sErr'), t)
 $('#fS').onclick = e => {
   const b = e.target.closest('[data-me],[data-prov]'); if (!b) return
@@ -629,6 +632,41 @@ $('#fS').onsubmit = e => {
   ai.setProvider(sProv); ai.setMe(sMe); close()
   if (sThenDict && ai.getKey()) openD()
 }
+/* ---------- aktualizácie: najnovší GitHub Release (verejný repozitár) s APK v prílohe ---------- */
+let updUrl = ''
+const UPD_LS = 'td-upd-check'
+const RELEASES_API = 'https://api.github.com/repos/Martoss/Gym_APP/releases/latest'
+// "v1.10.0" vs "1.9" → porovnanie po číslach
+const verCmp = (a, b) => { const x = String(a).replace(/^v/, '').split('.').map(Number), y = String(b).replace(/^v/, '').split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d } return 0 }
+async function appInfo() { if (!NATIVE) return null; try { const { App } = await import('@capacitor/app'); return await App.getInfo() } catch (e) { return null } }
+async function checkUpdate(manual) {
+  const el = $('#sErr'), info = await appInfo()
+  if (!info) { if (manual) msg(el, 'Aktualizácie fungujú len v Android appke.'); return }
+  if (manual) msg(el, 'Overujem…', true)
+  try {
+    const r = await fetch(RELEASES_API, { cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } })
+    if (!r.ok) { if (manual) msg(el, r.status === 404 ? 'Aktualizácie zatiaľ nie sú dostupné (repozitár nie je verejný).' : r.status === 403 ? 'GitHub dočasne obmedzil kontrolu, skús neskôr.' : `Nepodarilo sa overiť aktualizácie (${r.status}).`); return }
+    const j = await r.json()
+    try { localStorage.setItem(UPD_LS, String(Date.now())) } catch (e) { }
+    const apk = (j.assets || []).find(a => /\.apk$/i.test(a.name))
+    const latest = String(j.tag_name || '').replace(/^v/, '')
+    if (apk && latest && verCmp(latest, info.version) > 0) {
+      updUrl = apk.browser_download_url
+      const first = String(j.body || '').split('\n').map(s => s.replace(/^[#*\-\s]+/, '').replace(/\*\*/g, '')).find(s => s.trim() && !/^Čo je nové$/i.test(s.trim())) || ''
+      $('#updT').innerHTML = `<b>Nová verzia ${esc(latest)}</b> (máš ${esc(info.version)})<small>${first ? esc(first.slice(0, 140)) + ' · ' : ''}Stiahne sa súbor – otvor ho a daj Inštalovať.</small>`
+      $('#upd').hidden = false
+      if (manual) { msg(el, `Je dostupná verzia ${latest} – lišta je hore na obrazovke.`, true); close() }
+    } else { $('#upd').hidden = true; if (manual) msg(el, `Máš najnovšiu verziu (${info.version}).`, true) }
+  } catch (e) { if (manual) msg(el, 'Nepodarilo sa overiť aktualizácie. Skontroluj internet.') }
+}
+function autoUpdateCheck() {
+  let last = 0; try { last = Number(localStorage.getItem(UPD_LS)) || 0 } catch (e) { }
+  if (NATIVE && navigator.onLine && Date.now() - last > 6 * 3600e3) checkUpdate(false)
+}
+$('#updGo').onclick = () => { if (updUrl) location.href = updUrl }   // externá adresa → Capacitor ju otvorí v prehliadači, ten APK stiahne
+$('#sUpd').onclick = () => checkUpdate(true)
+document.addEventListener('visibilitychange', () => { if (!document.hidden && ready) autoUpdateCheck() })
+
 $('#sPrompt').onclick = () => { if (sMe) ai.setMe(sMe); copyPrompt($('#sErr')) }
 $('#openS').onclick = () => openS()
 $('#cD').onclick = () => { close(); openD() }
@@ -774,6 +812,8 @@ async function enter() {
     setStatus('Načítavam…')
     await reload()
     db.subscribe(onLive)
+    try { localStorage.removeItem(UPD_LS) } catch (e) { }   // pri každom prihlásení/spustení over hneď
+    autoUpdateCheck()
   } finally { entering = false }
 }
 function leave() {
