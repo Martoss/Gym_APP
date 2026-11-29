@@ -556,26 +556,45 @@ function webSpeech() {
   const C = window.SpeechRecognition || window.webkitSpeechRecognition; if (!C) return null
   return new Promise((res, rej) => { const r = new C(); r.lang = 'sk-SK'; r.interimResults = false; r.onresult = e => res(e.results[0][0].transcript); r.onerror = e => rej(new Error(e.error === 'not-allowed' ? 'Bez povolenia mikrofónu to nepôjde.' : 'Rozpoznávanie reči zlyhalo.')); r.onend = () => res(''); r.start() })
 }
+// Rozpoznávanie bez vyskakovacieho okna (popup na niektorých telefónoch nikdy nevráti výsledok → zaseknuté „Počúvam…“).
+// Poistka: po 25 s sa počúvanie vždy zruší. Druhé ťuknutie počas počúvania ho ukončí.
+let micOn = false
+const KB_HINT = ' Môžeš ťuknúť do poľa nižšie a použiť mikrofón na klávesnici.'
+function speechErr(m) {
+  m = String(m || '')
+  if (/no match|no speech|didn't understand/i.test(m)) return 'Nič som nezachytil. Ťukni na Hovoriť a začni hovoriť hneď.'
+  if (/network/i.test(m)) return 'Rozpoznávanie reči potrebuje internet.' + KB_HINT
+  if (/permission/i.test(m)) return 'Appka nemá povolenie na mikrofón (Nastavenia telefónu → Aplikácie → Tréningy → Povolenia).'
+  if (/busy/i.test(m)) return 'Rozpoznávanie je zaneprázdnené, skús o chvíľu.'
+  if (m === 'TIMEOUT') return 'Rozpoznávanie neodpovedá.' + KB_HINT
+  if (/not available|unavailable/i.test(m)) return 'Rozpoznávanie reči v telefóne nie je dostupné.' + KB_HINT
+  return 'Rozpoznávanie reči zlyhalo (' + m + ').' + KB_HINT
+}
 $('#dMic').onclick = async () => {
-  const btn = $('#dMic'); $('#dErr').textContent = ''
+  const btn = $('#dMic'), sr = await nativeSpeech()
+  if (micOn) { if (sr) { try { await sr.stop() } catch (e) { } } return }
+  msg($('#dErr'), '')
   const addText = t => { if (!t) return; const cur = $('#dText').value.trim(); $('#dText').value = cur ? cur + ' ' + t : t }
-  btn.classList.add('rec'); btn.textContent = '🎤 Počúvam…'
+  let timer
   try {
-    const sr = await nativeSpeech()
     if (sr) {
       const { available } = await sr.available()
-      if (!available) throw new Error('Rozpoznávanie reči v telefóne nie je dostupné – použi mikrofón na klávesnici.')
+      if (!available) throw new Error('not available')
       let p = await sr.checkPermissions(); if (p.speechRecognition !== 'granted') p = await sr.requestPermissions()
-      if (p.speechRecognition !== 'granted') throw new Error('Bez povolenia mikrofónu to nepôjde.')
-      const r = await sr.start({ language: 'sk-SK', maxResults: 1, prompt: 'Povedz, čo ste cvičili', partialResults: false, popup: true })
-      addText((r.matches || [])[0])
+      if (p.speechRecognition !== 'granted') throw new Error('permission')
+      micOn = true; btn.classList.add('rec'); btn.textContent = '⏹ Počúvam… hovor'
+      const timeout = new Promise((_, rej) => { timer = setTimeout(() => { sr.stop().catch(() => { }); rej(new Error('TIMEOUT')) }, 25000) })
+      const r = await Promise.race([sr.start({ language: 'sk-SK', maxResults: 1, partialResults: false, popup: false }), timeout])
+      const t = (r && r.matches || [])[0]
+      if (t) addText(t); else throw new Error('no match')
     } else {
       const p = webSpeech()
-      if (!p) throw new Error('Hlas tu nie je dostupný – ťukni do poľa a použi mikrofón na klávesnici.')
+      if (!p) throw new Error('not available')
+      micOn = true; btn.classList.add('rec'); btn.textContent = '⏹ Počúvam… hovor'
       addText(await p)
     }
-  } catch (err) { $('#dErr').textContent = err.message || 'Rozpoznávanie reči zlyhalo.' }
-  finally { btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť' }
+  } catch (err) { msg($('#dErr'), speechErr(err && (err.message || err))) }
+  finally { clearTimeout(timer); micOn = false; btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť' }
 }
 let sMe = '', sThenDict = false, sProv = 'claude'
 const PROV_INFO = {
