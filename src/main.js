@@ -45,7 +45,11 @@ const today = () => iso(new Date())
 const XCOL = ['#b436f0', '#f28c18', '#2ba84a', '#ef3f4a', '#3352ff']
 const pcol = n => esc(PCOL[n] || XCOL[Math.max(0, names().filter(x => !PCOL[x]).indexOf(n)) % XCOL.length])
 const pl = (n, a, b, c) => n === 1 ? a : (n >= 2 && n <= 4 ? b : c)
-const offlineMsg = 'Si offline. Zápis sa uloží, až keď budeš pripojený k internetu.'
+// Zjednotené názvy cvikov (starý → platný), aby sa jeden cvik nerozpadol v grafoch na dva
+const EX_ALIAS = { 'Tricepsové stláčanie na kladke': 'Tricepsové sťahovanie na kladke', 'Hyperextenzie na rímskej lavici': 'Hyperextenzie' }
+const exName = n => { const t = String(n || '').trim(); return EX_ALIAS[t] || t }
+const fixExNames = list => (list || []).map(e => ({ ...e, n: exName(e.n) }))
+const offlineMsg ='Si offline. Zápis sa uloží, až keď budeš pripojený k internetu.'
 
 let ready = false, canWrite = true, W = [], M = [], PLAN = null
 const st = { per: '30', from: '', to: '', who: 'all', tab: 'prehlad', cal: new Date(new Date().getFullYear(), new Date().getMonth(), 1), sel: today(), pick: null, prog: 'w', ex: '', met: 'weight' }
@@ -202,9 +206,10 @@ function calendar() {
   $('#leg2').innerHTML = TYPES.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') + '<span><i style="background:var(--soft)"></i>zvolené obdobie</span>'
   dayPanel()
 }
-function wCard(w, act, title) {
+function wCard(w, act, title, isNew) {
   const ex = (w.exercises || []).filter(e => e.n)
-  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : '')}</div>`
+  const badge = n => isNew && isNew(n) ? ' <span class="newex">nový cvik</span>' : ''
+  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${badge(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : '')}</div>`
 }
 function mCard(m, act, title) {
   const v = MET.filter(([k]) => m[k] != null && m[k] !== '').map(([k, l, u]) => `${l} ${nf(m[k])} ${u}`).join(' · ')
@@ -312,7 +317,7 @@ async function busy(btn, fn) { btn.disabled = true; try { return await fn() } fi
 $('#fW').onsubmit = async e => {
   e.preventDefault()
   if (!wWho.length) return $('#wErr').textContent = 'Vyber, kto cvičil.'
-  const exercises = [...$('#exRows').children].map(r => { const i = r.querySelectorAll('input'); return { n: i[0].value.trim(), s: i[1].value, r: i[2].value, kg: i[3].value } }).filter(x => x.n)
+  const exercises = [...$('#exRows').children].map(r => { const i = r.querySelectorAll('input'); return { n: exName(i[0].value), s: i[1].value, r: i[2].value, kg: i[3].value } }).filter(x => x.n)
   const data = { date: $('#wDate').value, who: wWho, type: wType, minutes: Number($('#wMin').value), intensity: wInt, paidBy: wPay, paid: $('#wAmt').value !== '' ? Number($('#wAmt').value) : null, exercises, note: $('#wNote').value.trim() }
   if (!data.date) return $('#wErr').textContent = 'Vyber dátum.'
   if (!navigator.onLine) return $('#wErr').textContent = offlineMsg
@@ -368,14 +373,16 @@ const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(pd(s))
 const fixW = w => ({
   ...w, date: isoOk(w.date) ? w.date : today(), who: [...new Set((w.who || []).map(s => s.trim()).filter(Boolean))],
   minutes: Math.min(600, Math.max(5, Math.round(Number(w.minutes) || 60))),
-  exercises: (w.exercises || []).filter(e => (e.n || '').trim()).map(e => ({ n: e.n.trim(), s: String(e.s || ''), r: String(e.r || ''), kg: String(e.kg || '').replace(',', '.') })),
+  exercises: (w.exercises || []).filter(e => (e.n || '').trim()).map(e => ({ n: exName(e.n), s: String(e.s || ''), r: String(e.r || ''), kg: String(e.kg || '').replace(',', '.') })),
   paidBy: w.paidBy || '', paid: w.paid == null || isNaN(w.paid) ? null : Number(w.paid), note: w.note || '',
 })
 const fixM = m => ({ ...m, date: isoOk(m.date) ? m.date : today(), note: m.note || '' })
 function dRender() {
   const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
   let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
-  h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date))).join('')
+  const known = new Set([...W.flatMap(w => (w.exercises || []).map(e => exName(e.n))), ...((PLAN && PLAN.days) || []).flatMap(d => (d.ex || []).map(e => exName(e.n)))])
+  const isNew = n => !known.has(exName(n))
+  h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date), isNew)).join('')
   h += dPend.measures.map((m, i) => mCard(m, act('m', i), nice(m.date))).join('')
   const n = dCount()
   if (n) h += `<button type="button" class="btn coral" id="dSaveAll">${n === 1 ? 'Uložiť' : `Uložiť všetko (${n})`}</button>`
@@ -514,7 +521,7 @@ async function reload(which) {
     const all = !which
     const jobs = []
     if (all || which === 'people') jobs.push(db.listPeople().then(p => { if (p.length) { PEOPLE = p.map(x => x.name); PCOL = Object.fromEntries(p.map(x => [x.name, x.color])) } }))
-    if (all || which === 'workouts') jobs.push(db.listWorkouts().then(v => W = v))
+    if (all || which === 'workouts') jobs.push(db.listWorkouts().then(v => { W = v; unifyNames() }))
     if (all || which === 'measures') jobs.push(db.listMeasures().then(v => M = v))
     if (all || which === 'plans') jobs.push(db.getPlan().then(v => PLAN = v))
     await Promise.all(jobs)
@@ -524,6 +531,14 @@ async function reload(which) {
     clearTimeout(reload.t); reload.t = setTimeout(() => reload(), 8000)
   }
   render()
+}
+// Staré názvy cvikov v DB prepíše na platné (raz za reláciu pre každý záznam); v pamäti hneď
+const aliasDone = new Set()
+function unifyNames() {
+  const todo = W.filter(w => (w.exercises || []).some(e => EX_ALIAS[String(e.n || '').trim()]))
+  todo.forEach(w => { w.exercises = fixExNames(w.exercises) })
+  if (!navigator.onLine) return
+  todo.filter(w => !aliasDone.has(w.id)).forEach(w => { aliasDone.add(w.id); db.saveWorkout(w, w.id).catch(() => aliasDone.delete(w.id)) })
 }
 const pending = {}
 function onLive(table, status) {

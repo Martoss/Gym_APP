@@ -14,9 +14,9 @@ on conflict (name) do update set color = excluded.color;
 
 insert into public.workouts (date, who, type, minutes, intensity, exercises, note) values
   ('2026-11-29', array['Adriánek','Martínek'], 'Silový', 60, 'Stredná',
-   '[{"n":"Tricepsové stláčanie na kladke","s":"","r":"","kg":""},
+   '[{"n":"Tricepsové sťahovanie na kladke","s":"","r":"","kg":""},
      {"n":"Krčenie ramien s jednoručkami","s":"","r":"","kg":""},
-     {"n":"Hyperextenzie na rímskej lavici","s":"","r":"","kg":""}]'::jsonb,
+     {"n":"Hyperextenzie","s":"","r":"","kg":""}]'::jsonb,
    'Trvanie a série doplniť');
 
 insert into public.plans (id, data) values ('main', $json$

@@ -116,6 +116,7 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 #dOut{display:grid;gap:10px}
 #dOut .q{background:var(--soft);border-radius:12px;padding:10px 12px;font-weight:600}
 #dOut .entry{background:var(--card)}
+.newex{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--coral);border-radius:6px;padding:0 6px;margin-left:4px;vertical-align:1px}
 .logout+.logout{margin-left:4px}
 
 /* prihlásenie */
