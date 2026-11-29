@@ -30,18 +30,25 @@ const SCHEMA = {
       },
     },
     question: S('STRING'),
+    missing: { type: 'ARRAY', items: S('STRING') },
+    transcript: S('STRING'),
   },
-  required: ['workouts', 'measures', 'question'],
+  required: ['workouts', 'measures', 'question', 'missing'],
 }
 
 export class GeminiError extends Error { }
 
-export async function parseEntry(text, ctx) {
+/** text = písaný opis (môže byť prázdny pri nahrávke); audio = { b64 } WAV nahrávka (voliteľné) */
+export async function parseEntry(text, ctx, audio) {
   const key = getKey('gemini')
   if (!key) throw new GeminiError('Najprv si v Nastaveniach zadaj svoj Gemini API kľúč.')
+  const parts = audio
+    ? [{ text: `${contextText(ctx)}\n\n---\nOpis od používateľa je v priloženej hlasovej nahrávke (po slovensky).${text ? `\nPísané doplnenie: ${text}` : ''}\n"transcript" = doslovný prepis nahrávky.` },
+       { inline_data: { mime_type: 'audio/wav', data: audio.b64 } }]
+    : [{ text: `${contextText(ctx)}\n\n---\nOpis od používateľa:\n${text}` }]
   const body = {
-    system_instruction: { parts: [{ text: SYSTEM + '\n- Nezadané miery a platbu vynechaj (nepíš 0).' }] },
-    contents: [{ role: 'user', parts: [{ text: `${contextText(ctx)}\n\n---\nOpis od používateľa:\n${text}` }] }],
+    system_instruction: { parts: [{ text: SYSTEM + '\n- Nezadané miery a platbu vynechaj (nepíš 0).\n- "transcript": pri hlasovej nahrávke jej doslovný prepis, inak "".' }] },
+    contents: [{ role: 'user', parts }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 8192 },
   }
   let res, data
@@ -66,6 +73,6 @@ export async function parseEntry(text, ctx) {
   try {
     const s = out.indexOf('{'), e = out.lastIndexOf('}')
     const o = JSON.parse(out.slice(s, e + 1))
-    return { workouts: o.workouts || [], measures: o.measures || [], question: o.question || '' }
+    return { workouts: o.workouts || [], measures: o.measures || [], question: o.question || '', missing: o.missing || [], transcript: o.transcript || '' }
   } catch (err) { throw new GeminiError('Gemini nevrátil čitateľný výsledok. Skús znova.') }
 }

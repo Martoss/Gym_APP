@@ -20,7 +20,7 @@ export function buildSchema(types, intensities) {
   const Measure = z.object({
     date: z.string(), who: z.string(), weight: num, waist: num, hips: num, chest: num, biceps: num, thigh: num, fat: num, note: z.string(),
   })
-  return z.object({ workouts: z.array(Workout), measures: z.array(Measure), question: z.string() })
+  return z.object({ workouts: z.array(Workout), measures: z.array(Measure), question: z.string(), missing: z.array(z.string()) })
 }
 
 export class AiError extends Error { }

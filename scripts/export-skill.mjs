@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const { RULES } = await import(pathToFileURL(join(ROOT, 'src/prompt.js')).href)
+const { RULES, MISSING_RULE } = await import(pathToFileURL(join(ROOT, 'src/prompt.js')).href)
 
 // plán z seed.sql (JSON medzi $json$ … $json$)
 const seed = readFileSync(join(ROOT, 'supabase/seed.sql'), 'utf8')
@@ -37,8 +37,9 @@ Ak z konverzácie nevieš, kto z partie píše, **raz sa spýtaj** („Kto si �
 
 ## Formát odpovede
 \`\`\`json
-{"td":1,"workouts":[{"date":"0","who":["Meno"],"type":"Silový","minutes":60,"intensity":"Stredná","exercises":[{"n":"Bench press","s":"4","r":"8","kg":"60"}],"paidBy":"","paid":null,"note":""}],"measures":[{"date":"0","who":"Meno","weight":80.5,"waist":null,"hips":null,"chest":null,"biceps":null,"thigh":null,"fat":null,"note":""}]}
+{"td":1,"workouts":[{"date":"0","who":["Meno"],"type":"Silový","minutes":60,"intensity":"Stredná","exercises":[{"n":"Bench press","s":"4","r":"8","kg":"60"}],"paidBy":"","paid":null,"note":""}],"measures":[{"date":"0","who":"Meno","weight":80.5,"waist":null,"hips":null,"chest":null,"biceps":null,"thigh":null,"fat":null,"note":""}],"missing":["váha pri Drep"]}
 \`\`\`
+${MISSING_RULE}
 - "date": relatívny deň ako text – "0" = dnes, "-1" = včera, "-2" = predvčerom; „v pondelok“ prepočítaj na počet dní dozadu (ak nevieš, aký je dnes deň, spýtaj sa). Presný dátum "YYYY-MM-DD" len ak ho používateľ povie.
 - "type" iba: Silový, Kardio, Beh, HIIT / Kruhový, Mobilita / Strečing, Šport, Iné. "intensity" iba: Ľahká, Stredná, Ťažká.
 - Prázdne zoznamy nechaj []. Pod blok kódu najviac jedna krátka otázka, ak je niečo dôležité nejasné. Nič iné okolo.

@@ -303,7 +303,10 @@ document.body.addEventListener('click', e => {
 let editW = null, editM = null, wWho = [], wType = 'Silový', wInt = 'Stredná', mWho = '', wPay = ''
 const anyOpen = () => !!document.querySelector('.ov.open')
 const open = id => { $(id).classList.add('open') }
-const close = () => document.querySelectorAll('.ov').forEach(o => o.classList.remove('open'))
+const close = () => {
+  document.querySelectorAll('.ov').forEach(o => o.classList.remove('open'))
+  if (typeof rec !== 'undefined' && rec) { rec.cancel(); rec = null; clearInterval(recTimer); const b = $('#dMic'); b.classList.remove('rec'); b.textContent = '🎤 Hovoriť' }
+}
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = close)
 document.querySelectorAll('.ov').forEach(o => o.onclick = e => { if (e.target === o) close() })
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close() })
@@ -403,7 +406,7 @@ $('#fM').onsubmit = async e => {
 /* ---------- diktovanie (Claude) a nastavenia ---------- */
 let aiMod = null, dSchema = null
 async function aiLoad() { if (!aiMod) { aiMod = await import('./ai.js'); dSchema = aiMod.buildSchema(TYPES.map(t => t[0]), INT) } return aiMod }
-let dPend = { workouts: [], measures: [] }, dQuestion = ''
+let dPend = { workouts: [], measures: [] }, dQuestion = '', dMissing = []
 const dCount = () => dPend.workouts.length + dPend.measures.length
 function dCtx() {
   const byDate = [...W].sort((a, b) => a.date < b.date ? 1 : -1), ex = {}
@@ -473,6 +476,8 @@ const msg = (el, t, ok) => { el.textContent = t; el.classList.toggle('ok', !!ok)
 function dRender() {
   const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
   let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
+  if (dMissing.length) h += `<div class="miss"><b>Chýba:</b><ul>${dMissing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`
+  if (dQuestion || dMissing.length) h += `<div class="ans"><input type="text" id="dAns" placeholder="Doplň, napr. bench 60, drep 80, hodinu" enterkeyhint="send" autocomplete="off"><button type="button" class="btn" id="dAnsGo">Doplniť</button></div><p class="note" style="margin:-4px 0 0">Alebo ťukni na 🎤 Hovoriť a doplnenie povedz.</p>`
   const known = new Set([...W.flatMap(w => (w.exercises || []).map(e => exName(e.n))), ...((PLAN && PLAN.days) || []).flatMap(d => (d.ex || []).map(e => exName(e.n))), ...EXERCISES.map(e => e.n)])
   const isNew = n => !known.has(exName(n))
   h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date), isNew)).join('')
@@ -486,6 +491,7 @@ function dResume() { if (dCount()) { dRender(); open('#ovD') } }
 function dShow(r, question) {
   const warn = new Set()
   dPend = normalizeEntries(r, warn)
+  dMissing = (Array.isArray(r.missing) ? r.missing : []).map(s => String(s || '').trim()).filter(Boolean).slice(0, 5)
   dQuestion = [question, ...warn].filter(Boolean).join(' ') || (dCount() ? '' : 'Nenašiel som v tom žiadny tréning ani mieru.')
   dRender()
 }
@@ -529,6 +535,7 @@ $('#dOut').onclick = async e => {
   else if (d.dpm != null) { const m = dPend.measures.splice(Number(d.dpm), 1)[0]; close(); openM(m) }
   else if (d.dxw != null) { dPend.workouts.splice(Number(d.dxw), 1); dRender() }
   else if (d.dxm != null) { dPend.measures.splice(Number(d.dxm), 1); dRender() }
+  else if (b.id === 'dAnsGo') dAnswer()
   else if (b.id === 'dSaveAll') {
     if (!navigator.onLine) return $('#dErr').textContent = offlineMsg
     const bad = dPend.workouts.find(w => !w.who.length) || dPend.measures.find(m => !m.who)
@@ -538,13 +545,61 @@ $('#dOut').onclick = async e => {
         const n = dCount()
         while (dPend.workouts.length) { await db.saveWorkout(dPend.workouts[0]); dPend.workouts.shift() }
         while (dPend.measures.length) { await db.saveMeasure(dPend.measures[0]); dPend.measures.shift() }
-        dQuestion = ''; $('#dText').value = ''; $('#dOut').innerHTML = ''; close()
+        dQuestion = ''; dMissing = []; $('#dText').value = ''; $('#dOut').innerHTML = ''; close()
         await reload()
         setStatus(n === 1 ? 'Záznam je uložený.' : `Uložené záznamy: ${n}.`); setTimeout(() => { if ($('#status').textContent.startsWith('Ulo')) setStatus('') }, 4000)
       } catch (err) { $('#dErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Uložené záznamy zmizli zo zoznamu, skús znova.'; dRender() }
     })
   }
 }
+// Doplnenie k diktátu: pripojí sa k pôvodnému textu a spracuje sa znova
+function dAnswer() {
+  const a = ($('#dAns') && $('#dAns').value || '').trim()
+  if (!a) { $('#dAns') && $('#dAns').focus(); return }
+  const cur = $('#dText').value.trim()
+  $('#dText').value = cur ? `${cur}\nDoplnenie: ${a}` : a
+  $('#fD').requestSubmit()
+}
+$('#dOut').addEventListener('keydown', e => { if (e.target.id === 'dAns' && e.key === 'Enter') { e.preventDefault(); dAnswer() } })
+
+// Hlas cez Gemini: appka nahrá zvuk sama (getUserMedia) a pošle ho Gemini – nepotrebuje rozpoznávanie reči Androidu.
+let rec = null, recTimer = null
+const useGeminiVoice = () => ai.getProvider() === 'gemini' && !!ai.getKey('gemini')
+function micErr(e) {
+  const n = e && e.name
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Appka nemá povolenie na mikrofón (Nastavenia telefónu → Aplikácie → Tréningy → Povolenia → Mikrofón).'
+  if (n === 'NotFoundError') return 'V telefóne sa nenašiel mikrofón.'
+  if (n === 'NotReadableError') return 'Mikrofón práve používa iná appka.'
+  return 'Nahrávanie zlyhalo (' + ((e && (e.message || e.name)) || 'chyba') + ').'
+}
+async function startGeminiVoice(btn) {
+  const { canRecord, startRecording } = await import('./recorder.js')
+  if (!canRecord()) return msg($('#dErr'), 'Nahrávanie tu nie je dostupné.' + KB_HINT)
+  if (!ai.getMe()) return openS('Najprv vyber, kto si – aby appka vedela, kto je „ja“.', true)
+  if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie hlasu treba internet.')
+  try { rec = await startRecording() } catch (e) { rec = null; return msg($('#dErr'), micErr(e)) }
+  btn.classList.add('rec')
+  const tick = () => { if (!rec) return; const s = Math.floor(rec.seconds()); btn.textContent = `⏹ Hotovo · ${s} s ${rec.level() > 0.02 ? '🔊' : '…'}`; if (s >= 90) finishGeminiVoice(btn) }
+  tick(); recTimer = setInterval(tick, 300)
+}
+async function finishGeminiVoice(btn) {
+  clearInterval(recTimer); const r = rec; rec = null
+  btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť'
+  if (!r) return
+  if (r.seconds() < 1) { await r.cancel(); return msg($('#dErr'), 'Nahrávka je prikrátka – ťukni, povedz celý opis a potom ťukni na Hotovo.') }
+  const audio = await r.stop()
+  btn.disabled = true
+  await busy($('#dGo'), async () => {
+    $('#dGo').textContent = 'Spracúvam hlas…'
+    try {
+      const res = await (await import('./gemini.js')).parseEntry($('#dText').value.trim(), dCtx(), audio)
+      if (res.transcript) { const cur = $('#dText').value.trim(); $('#dText').value = cur ? `${cur}\n${res.transcript}` : res.transcript }
+      dShow(res, res.question)
+    } catch (err) { msg($('#dErr'), err.message || 'Spracovanie hlasu zlyhalo.') }
+    finally { $('#dGo').textContent = 'Spracovať'; btn.disabled = false }
+  })
+}
+
 // hlas: natívne (Android, Google rozpoznávanie) alebo Web Speech API v prehliadači
 let SR = null
 async function nativeSpeech() {
@@ -571,7 +626,10 @@ function speechErr(m) {
   return 'Rozpoznávanie reči zlyhalo (' + m + ').' + KB_HINT
 }
 $('#dMic').onclick = async () => {
-  const btn = $('#dMic'), sr = await nativeSpeech()
+  const btn = $('#dMic')
+  if (rec) return finishGeminiVoice(btn)
+  if (!micOn && useGeminiVoice()) { msg($('#dErr'), ''); return startGeminiVoice(btn) }
+  const sr = await nativeSpeech()
   if (micOn) { if (sr) { try { await sr.stop() } catch (e) { } } return }
   msg($('#dErr'), '')
   const addText = t => { if (!t) return; const cur = $('#dText').value.trim(); $('#dText').value = cur ? cur + ' ' + t : t }

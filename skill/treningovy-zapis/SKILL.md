@@ -13,8 +13,9 @@ Ak z konverzácie nevieš, kto z partie píše, **raz sa spýtaj** („Kto si �
 
 ## Formát odpovede
 ```json
-{"td":1,"workouts":[{"date":"0","who":["Meno"],"type":"Silový","minutes":60,"intensity":"Stredná","exercises":[{"n":"Bench press","s":"4","r":"8","kg":"60"}],"paidBy":"","paid":null,"note":""}],"measures":[{"date":"0","who":"Meno","weight":80.5,"waist":null,"hips":null,"chest":null,"biceps":null,"thigh":null,"fat":null,"note":""}]}
+{"td":1,"workouts":[{"date":"0","who":["Meno"],"type":"Silový","minutes":60,"intensity":"Stredná","exercises":[{"n":"Bench press","s":"4","r":"8","kg":"60"}],"paidBy":"","paid":null,"note":""}],"measures":[{"date":"0","who":"Meno","weight":80.5,"waist":null,"hips":null,"chest":null,"biceps":null,"thigh":null,"fat":null,"note":""}],"missing":["váha pri Drep"]}
 ```
+- "missing": zoznam krátkych slovenských poznámok, čo v opise chýbalo alebo čo si doplnil predpokladom, aby to používateľ mohol doplniť – napr. "váha pri Bench press", "série a opakovania pri Leg press", "trvanie (dal som 60 min)", "kto platil". Najviac 5 položiek, najdôležitejšie prvé. Ak nič nechýba, [].
 - "date": relatívny deň ako text – "0" = dnes, "-1" = včera, "-2" = predvčerom; „v pondelok“ prepočítaj na počet dní dozadu (ak nevieš, aký je dnes deň, spýtaj sa). Presný dátum "YYYY-MM-DD" len ak ho používateľ povie.
 - "type" iba: Silový, Kardio, Beh, HIIT / Kruhový, Mobilita / Strečing, Šport, Iné. "intensity" iba: Ľahká, Stredná, Ťažká.
 - Prázdne zoznamy nechaj []. Pod blok kódu najviac jedna krátka otázka, ak je niečo dôležité nejasné. Nič iné okolo.
