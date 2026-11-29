@@ -30,3 +30,8 @@ napr.: *„Prečítaj CLAUDE.md a postav appku podľa postupu.“*
   nainštalovať aktualizáciu cez existujúcu appku. Necommitovať.
 - Ikony: `npm run icons` (generuje PWA aj Android ikony zo `scripts/gen-icons.mjs`).
 - Prihlasovanie: e-mail + heslo. Prístup k dátam majú len e-maily v tabuľke `allowed_emails`.
+
+## Zápis z príkazového riadku / cez Claude
+`scripts/td.ps1` zapisuje tréningy a miery priamo do Supabase ako bežný používateľ (RLS, bez secret kľúča).
+Raz: `.\scripts\td.ps1 login` (e-mail + heslo z appky, uloží sa šifrovane cez Windows DPAPI).
+Potom napr. `.\scripts\td.ps1 recent`, `add-workout -Json trening.json` – popis príkazov je v hlavičke skriptu.
