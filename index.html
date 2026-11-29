@@ -52,8 +52,8 @@
 <header>
   <div class="wrap">
     <div class="top">
-      <div><h1>Tréningový denník</h1><p>Kedy, čo a ako sme cvičili. <button type="button" class="logout" id="logout">Odhlásiť</button></p></div>
-      <div class="chips"><button class="btn white" id="addW">+ Tréning</button><button class="btn coral" id="addM">+ Miery</button></div>
+      <div><h1>Tréningový denník</h1><p>Kedy, čo a ako sme cvičili. <button type="button" class="logout" id="openS">Nastavenia</button><button type="button" class="logout" id="logout">Odhlásiť</button></p></div>
+      <div class="chips"><button class="btn white" id="addD">🎤 Nadiktovať</button><button class="btn white" id="addW">+ Tréning</button><button class="btn coral" id="addM">+ Miery</button></div>
     </div>
     <nav class="tabs"><a href="#prehlad" data-t="prehlad">Prehľad</a><a href="#kalendar" data-t="kalendar">Kalendár</a><a href="#miery" data-t="miery">Telesné miery</a><a href="#plan" data-t="plan">Plán</a></nav>
   </div>
@@ -112,7 +112,28 @@
   <a href="#miery" data-t="miery"><svg viewBox="0 0 24 24"><path d="M3 17 9 11l4 4 8-8"/><path d="M15 7h6v6"/></svg>Miery</a>
   <a href="#plan" data-t="plan"><svg viewBox="0 0 24 24"><path d="M9 5h11M9 12h11M9 19h11"/><path d="m3 5 1.5 1.5L7 4M3 12l1.5 1.5L7 11M3 19l1.5 1.5L7 18"/></svg>Plán</a>
 </nav>
-<div class="ov" id="ovC"><div class="modal sheet"><h2>Čo zapíšeme?</h2><button class="btn" id="cW">Tréning</button><button class="btn coral" id="cM">Telesné miery</button><button class="btn ghost" data-close>Zrušiť</button></div></div>
+<div class="ov" id="ovC"><div class="modal sheet"><h2>Čo zapíšeme?</h2><button class="btn dict" id="cD">🎤 Nadiktovať</button><button class="btn" id="cW">Tréning</button><button class="btn coral" id="cM">Telesné miery</button><button class="btn ghost" data-close>Zrušiť</button></div></div>
+<div class="ov" id="ovD"><form class="modal" id="fD">
+  <h2>Nadiktovať záznam</h2>
+  <p class="note">Povedz alebo napíš, čo ste robili, napr. „Dnes s Adriánom hodinu, bench 4×8 na 60, drep 4×8 na 80, platil som 8 eur.“ Pred uložením to uvidíš a môžeš upraviť.</p>
+  <button type="button" class="btn mic" id="dMic">🎤 Hovoriť</button>
+  <textarea id="dText" rows="4" style="width:100%" placeholder="Alebo napíš sem (aj cez mikrofón na klávesnici)…"></textarea>
+  <div class="err" id="dErr"></div>
+  <div id="dOut"></div>
+  <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button><button class="btn" id="dGo">Spracovať</button></div>
+</form></div>
+
+<div class="ov" id="ovS"><form class="modal" id="fS">
+  <h2>Nastavenia</h2>
+  <div><span class="l">Kto som ja</span><div class="chips" id="sMe"></div>
+    <p class="note">Keď v diktáte povieš „ja“ alebo „platil som“, appka vie, o koho ide.</p></div>
+  <div><label class="l" for="sKey">Claude API kľúč (na diktovanie)</label>
+    <input type="password" id="sKey" style="width:100%" autocomplete="off" placeholder="sk-ant-…">
+    <p class="note">Každý používa vlastný kľúč z console.anthropic.com → API Keys. Uloží sa len v tomto telefóne. Jeden diktát stojí rádovo zlomky centu.</p></div>
+  <div class="err" id="sErr"></div>
+  <div class="foot"><button type="button" class="btn ghost" id="sDel">Zmazať kľúč</button><button class="btn" id="sSave">Uložiť</button></div>
+</form></div>
+
 <div class="ov" id="ovW"><form class="modal" id="fW">
   <h2 id="fWt">Nový tréning</h2>
   <div><label class="l" for="wDate">Dátum</label><div class="chips"><input type="date" id="wDate" required><button type="button" class="chip" data-d="0">Dnes</button><button type="button" class="chip" data-d="1">Včera</button></div></div>

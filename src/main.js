@@ -18,6 +18,7 @@ import '@fontsource/archivo/latin-ext-900.css'
 import './style.css'
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import * as db from './db.js'
+import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
 
 const NATIVE = Capacitor.isNativePlatform()
 
@@ -201,13 +202,13 @@ function calendar() {
   $('#leg2').innerHTML = TYPES.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') + '<span><i style="background:var(--soft)"></i>zvolené obdobie</span>'
   dayPanel()
 }
-function wCard(w) {
+function wCard(w, act, title) {
   const ex = (w.exercises || []).filter(e => e.n)
-  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : ''}</div>`
+  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : '')}</div>`
 }
-function mCard(m) {
+function mCard(m, act, title) {
   const v = MET.filter(([k]) => m[k] != null && m[k] !== '').map(([k, l, u]) => `${l} ${nf(m[k])} ${u}`).join(' · ')
-  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">Zmazať</button></div>` : ''}</div>`
+  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>${title ? esc(title) + ' · ' : ''}Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">Zmazať</button></div>` : '')}</div>`
 }
 function dayPanel() {
   const k = st.sel, ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
@@ -316,7 +317,7 @@ $('#fW').onsubmit = async e => {
   if (!data.date) return $('#wErr').textContent = 'Vyber dátum.'
   if (!navigator.onLine) return $('#wErr').textContent = offlineMsg
   await busy($('#wSave'), async () => {
-    try { await db.saveWorkout(data, editW); st.sel = data.date; close(); await reload('workouts') } catch (err) { $('#wErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
+    try { await db.saveWorkout(data, editW); st.sel = data.date; close(); dResume(); await reload('workouts') } catch (err) { $('#wErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
   })
 }
 
@@ -333,7 +334,7 @@ $('#fM').onclick = e => {
   else if (t.dataset.d != null) { $('#mDate').value = iso(add(new Date(), -t.dataset.d)) }
 }
 function openM(m, date) {
-  editM = m ? m.id : null; $('#fMt').textContent = m ? 'Upraviť meranie' : 'Nové meranie'
+  editM = m && m.id ? m.id : null; $('#fMt').textContent = editM ? 'Upraviť meranie' : 'Nové meranie'
   $('#mDate').value = m ? m.date : (date || today()); mWho = m ? m.who : (st.who !== 'all' ? st.who : PEOPLE[0])
   MET.forEach(([k]) => $('#m_' + k).value = m && m[k] != null ? m[k] : ''); $('#mNote').value = m ? m.note || '' : ''; $('#mErr').textContent = ''; mChips(); open('#ovM')
 }
@@ -345,9 +346,136 @@ $('#fM').onsubmit = async e => {
   if (!any) return $('#mErr').textContent = 'Zadaj aspoň jednu hodnotu.'
   if (!navigator.onLine) return $('#mErr').textContent = offlineMsg
   await busy($('#mSave'), async () => {
-    try { await db.saveMeasure(data, editM); close(); await reload('measures') } catch (err) { $('#mErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
+    try { await db.saveMeasure(data, editM); close(); dResume(); await reload('measures') } catch (err) { $('#mErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.' }
   })
 }
+
+/* ---------- diktovanie (Claude) a nastavenia ---------- */
+let aiMod = null, dSchema = null
+async function aiLoad() { if (!aiMod) { aiMod = await import('./ai.js'); dSchema = aiMod.buildSchema(TYPES.map(t => t[0]), INT) } return aiMod }
+let dPend = { workouts: [], measures: [] }, dQuestion = ''
+const dCount = () => dPend.workouts.length + dPend.measures.length
+function dCtx() {
+  const byDate = [...W].sort((a, b) => a.date < b.date ? 1 : -1), ex = {}
+  byDate.forEach(w => (w.exercises || []).forEach(e => {
+    const n = (e.n || '').trim(); if (!n) return
+    if (!ex[n]) ex[n] = { n, kg: '', date: '' }
+    if (!ex[n].kg && Number(e.kg)) { ex[n].kg = e.kg; ex[n].date = w.date }
+  }))
+  return { today: today(), me: ai.getMe(), people: names(), exercises: Object.values(ex).slice(0, 200), plan: PLAN, recent: byDate.slice(0, 5) }
+}
+const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(pd(s))
+const fixW = w => ({
+  ...w, date: isoOk(w.date) ? w.date : today(), who: [...new Set((w.who || []).map(s => s.trim()).filter(Boolean))],
+  minutes: Math.min(600, Math.max(5, Math.round(Number(w.minutes) || 60))),
+  exercises: (w.exercises || []).filter(e => (e.n || '').trim()).map(e => ({ n: e.n.trim(), s: String(e.s || ''), r: String(e.r || ''), kg: String(e.kg || '').replace(',', '.') })),
+  paidBy: w.paidBy || '', paid: w.paid == null || isNaN(w.paid) ? null : Number(w.paid), note: w.note || '',
+})
+const fixM = m => ({ ...m, date: isoOk(m.date) ? m.date : today(), note: m.note || '' })
+function dRender() {
+  const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
+  let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
+  h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date))).join('')
+  h += dPend.measures.map((m, i) => mCard(m, act('m', i), nice(m.date))).join('')
+  const n = dCount()
+  if (n) h += `<button type="button" class="btn coral" id="dSaveAll">${n === 1 ? 'Uložiť' : `Uložiť všetko (${n})`}</button>`
+  $('#dOut').innerHTML = h
+}
+function openD() {
+  if (!ai.getKey() || !ai.getMe()) return openS('Na diktovanie si vyber, kto si, a zadaj svoj Claude API kľúč.', true)
+  $('#dErr').textContent = ''; dRender(); open('#ovD')
+}
+function dResume() { if (dCount()) { dRender(); open('#ovD') } }
+$('#fD').onsubmit = async e => {
+  e.preventDefault()
+  const text = $('#dText').value.trim()
+  if (!text) return $('#dErr').textContent = 'Najprv povedz alebo napíš, čo ste robili.'
+  if (!navigator.onLine) return $('#dErr').textContent = 'Na spracovanie diktátu treba internet.'
+  $('#dErr').textContent = ''
+  await busy($('#dGo'), async () => {
+    $('#dGo').textContent = 'Spracúvam…'
+    try {
+      const m = await aiLoad()
+      const r = await m.parseEntry(text, dCtx(), dSchema)
+      dPend = { workouts: r.workouts.map(fixW), measures: r.measures.map(fixM) }
+      dQuestion = r.question || (dCount() ? '' : 'Nenašiel som v tom žiadny tréning ani mieru.')
+      dRender()
+    } catch (err) { $('#dErr').textContent = err.message || 'Spracovanie zlyhalo.' }
+    finally { $('#dGo').textContent = 'Spracovať' }
+  })
+}
+$('#dOut').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset
+  if (d.dpw != null) { const w = dPend.workouts.splice(Number(d.dpw), 1)[0]; close(); openW(w) }
+  else if (d.dpm != null) { const m = dPend.measures.splice(Number(d.dpm), 1)[0]; close(); openM(m) }
+  else if (d.dxw != null) { dPend.workouts.splice(Number(d.dxw), 1); dRender() }
+  else if (d.dxm != null) { dPend.measures.splice(Number(d.dxm), 1); dRender() }
+  else if (b.id === 'dSaveAll') {
+    if (!navigator.onLine) return $('#dErr').textContent = offlineMsg
+    const bad = dPend.workouts.find(w => !w.who.length) || dPend.measures.find(m => !m.who)
+    if (bad) return $('#dErr').textContent = 'Pri niektorom zázname chýba, kto cvičil – ťukni na Upraviť.'
+    await busy(b, async () => {
+      try {
+        const n = dCount()
+        while (dPend.workouts.length) { await db.saveWorkout(dPend.workouts[0]); dPend.workouts.shift() }
+        while (dPend.measures.length) { await db.saveMeasure(dPend.measures[0]); dPend.measures.shift() }
+        dQuestion = ''; $('#dText').value = ''; $('#dOut').innerHTML = ''; close()
+        await reload()
+        setStatus(n === 1 ? 'Záznam je uložený.' : `Uložené záznamy: ${n}.`); setTimeout(() => { if ($('#status').textContent.startsWith('Ulo')) setStatus('') }, 4000)
+      } catch (err) { $('#dErr').textContent = 'Nepodarilo sa uložiť (' + errText(err) + '). Uložené záznamy zmizli zo zoznamu, skús znova.'; dRender() }
+    })
+  }
+}
+// hlas: natívne (Android, Google rozpoznávanie) alebo Web Speech API v prehliadači
+let SR = null
+async function nativeSpeech() {
+  if (!NATIVE) return null
+  if (!SR) { try { SR = (await import('@capacitor-community/speech-recognition')).SpeechRecognition } catch (e) { return null } }
+  return SR
+}
+function webSpeech() {
+  const C = window.SpeechRecognition || window.webkitSpeechRecognition; if (!C) return null
+  return new Promise((res, rej) => { const r = new C(); r.lang = 'sk-SK'; r.interimResults = false; r.onresult = e => res(e.results[0][0].transcript); r.onerror = e => rej(new Error(e.error === 'not-allowed' ? 'Bez povolenia mikrofónu to nepôjde.' : 'Rozpoznávanie reči zlyhalo.')); r.onend = () => res(''); r.start() })
+}
+$('#dMic').onclick = async () => {
+  const btn = $('#dMic'); $('#dErr').textContent = ''
+  const addText = t => { if (!t) return; const cur = $('#dText').value.trim(); $('#dText').value = cur ? cur + ' ' + t : t }
+  btn.classList.add('rec'); btn.textContent = '🎤 Počúvam…'
+  try {
+    const sr = await nativeSpeech()
+    if (sr) {
+      const { available } = await sr.available()
+      if (!available) throw new Error('Rozpoznávanie reči v telefóne nie je dostupné – použi mikrofón na klávesnici.')
+      let p = await sr.checkPermissions(); if (p.speechRecognition !== 'granted') p = await sr.requestPermissions()
+      if (p.speechRecognition !== 'granted') throw new Error('Bez povolenia mikrofónu to nepôjde.')
+      const r = await sr.start({ language: 'sk-SK', maxResults: 1, prompt: 'Povedz, čo ste cvičili', partialResults: false, popup: true })
+      addText((r.matches || [])[0])
+    } else {
+      const p = webSpeech()
+      if (!p) throw new Error('Hlas tu nie je dostupný – ťukni do poľa a použi mikrofón na klávesnici.')
+      addText(await p)
+    }
+  } catch (err) { $('#dErr').textContent = err.message || 'Rozpoznávanie reči zlyhalo.' }
+  finally { btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť' }
+}
+let sMe = '', sThenDict = false
+function sChips() { $('#sMe').innerHTML = names().map(n => `<button type="button" class="chip${sMe === n ? ' on' : ''}" data-me="${esc(n)}"><i style="background:${pcol(n)}"></i>${esc(n)}</button>`).join('') }
+function sKeyHint() { const k = ai.getKey(); $('#sKey').value = ''; $('#sKey').placeholder = k ? `uložený (…${k.slice(-4)}) – nechaj prázdne` : 'sk-ant-…' }
+function openS(msg, thenDict) { sMe = ai.getMe(); sThenDict = !!thenDict; sKeyHint(); $('#sErr').textContent = msg || ''; sChips(); close(); open('#ovS') }
+$('#fS').onclick = e => { const b = e.target.closest('[data-me]'); if (b) { sMe = b.dataset.me; sChips() } }
+$('#sDel').onclick = () => { ai.setKey(''); sKeyHint(); $('#sErr').textContent = 'Kľúč je zmazaný z tohto telefónu.' }
+$('#fS').onsubmit = e => {
+  e.preventDefault()
+  const k = $('#sKey').value.trim()
+  if (k && (k.length < 20 || /^sb_|^eyJ/.test(k))) return $('#sErr').textContent = 'Toto nevyzerá ako Claude API kľúč (začína sa sk-ant-).'
+  if (!sMe) return $('#sErr').textContent = 'Vyber, kto si.'
+  if (k) ai.setKey(k)
+  ai.setMe(sMe); close()
+  if (sThenDict && ai.getKey()) openD()
+}
+$('#openS').onclick = () => openS()
+$('#cD').onclick = () => { close(); openD() }
+$('#addD').onclick = () => openD()
 
 $('#bAdd').onclick = () => open('#ovC')
 $('#cW').onclick = () => { close(); openW(null, st.tab === 'kalendar' ? st.sel : null) }
@@ -373,7 +501,7 @@ function render() {
   renderFilters()
   document.querySelectorAll('.tabs a,.bnav a').forEach(a => a.classList.toggle('on', a.dataset.t === st.tab));
   ['prehlad', 'kalendar', 'miery', 'plan'].forEach(t => $('#v-' + t).hidden = t !== st.tab)
-  $('#bAdd').hidden = $('#addW').hidden = $('#addM').hidden = !canWrite
+  $('#bAdd').hidden = $('#addW').hidden = $('#addM').hidden = $('#addD').hidden = !canWrite
   if (st.tab === 'prehlad') overview(); else if (st.tab === 'kalendar') calendar(); else if (st.tab === 'plan') plan(); else measures()
 }
 const route = () => { const h = location.hash.slice(1); st.tab = ['prehlad', 'kalendar', 'miery', 'plan'].includes(h) ? h : 'prehlad'; render() }

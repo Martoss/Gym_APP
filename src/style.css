@@ -109,6 +109,15 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 [hidden]{display:none!important}
 .bnav{display:none}
 
+/* diktovanie */
+.btn.dict,.btn.mic{background:var(--ink);color:var(--bg)}
+.btn.mic{min-height:56px;font-size:17px}
+.btn.mic.rec{background:var(--coral);color:#fff}
+#dOut{display:grid;gap:10px}
+#dOut .q{background:var(--soft);border-radius:12px;padding:10px 12px;font-weight:600}
+#dOut .entry{background:var(--card)}
+.logout+.logout{margin-left:4px}
+
 /* prihlásenie */
 .auth{min-height:100svh;background:var(--band);display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px))}
 .authcard{background:var(--bg);border-radius:20px;padding:24px 20px;width:min(420px,100%);display:grid;gap:14px}
