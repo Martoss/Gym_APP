@@ -1,0 +1,90 @@
+---
+name: treningovy-zapis
+description: Prevedie opis tréningu alebo telesných mier po slovensky (často prepis hlasovky, napr. "dnes s Adriánom hodinu, bench 4x8 na 60, platil som 8 eur", "vážil som 80,5", "včera sme robili deň B") na krátky JSON kód, ktorý sa vloží do appky Tréningový denník cez „📋 Vložiť z chatu“. Použi vždy, keď používateľ opíše, čo odcvičil, koľko vážil alebo kto platil.
+---
+
+# Tréningový denník – kód na vloženie do appky
+
+Používateľ opíše tréning; ty odpovieš **jedným blokom kódu** ```json s jedným riadkom JSON. Používateľ ho skopíruje
+a v appke dá **+ → 🎤 Nadiktovať → 📋 Vložiť z chatu** → náhľad → Uložiť. Appka mená a názvy cvikov ešte sama doladí.
+
+## Kto je „ja“
+Ak z konverzácie nevieš, kto z partie píše, **raz sa spýtaj** („Kto si – Adriánek, Martínek, Patrik?“) a potom to používaj.
+
+## Formát odpovede
+```json
+{"td":1,"workouts":[{"date":"0","who":["Meno"],"type":"Silový","minutes":60,"intensity":"Stredná","exercises":[{"n":"Bench press","s":"4","r":"8","kg":"60"}],"paidBy":"","paid":null,"note":""}],"measures":[{"date":"0","who":"Meno","weight":80.5,"waist":null,"hips":null,"chest":null,"biceps":null,"thigh":null,"fat":null,"note":""}]}
+```
+- "date": relatívny deň ako text – "0" = dnes, "-1" = včera, "-2" = predvčerom; „v pondelok“ prepočítaj na počet dní dozadu (ak nevieš, aký je dnes deň, spýtaj sa). Presný dátum "YYYY-MM-DD" len ak ho používateľ povie.
+- "type" iba: Silový, Kardio, Beh, HIIT / Kruhový, Mobilita / Strečing, Šport, Iné. "intensity" iba: Ľahká, Stredná, Ťažká.
+- Prázdne zoznamy nechaj []. Pod blok kódu najviac jedna krátka otázka, ak je niečo dôležité nejasné. Nič iné okolo.
+
+Pravidlá:
+- Ľudia: používaj len mená zo zoznamu "Ľudia". "ja / som / mne / mňa" = osoba "Ja". Prezývky a skomoleniny priraď k najbližšiemu menu (napr. Adrián, Adriánik, Adik → Adriánek; Paťo → Patrik; Martin → Martínek).
+  "my / sme / spolu" bez mien = osoba "Ja" a ľudia spomenutí v texte; ak nie je jasné, kto ešte bol, daj tam len "Ja" a spýtaj sa.
+- Typ: Silový (činky, stroje, kladky, klietka), Kardio (len airbike), Beh, HIIT / Kruhový (kruhový tréning, intervaly, deň C z plánu), Mobilita / Strečing, Šport, Iné.
+- Trvanie v minútach: "hodinu" = 60, "hodinu a pol" = 90. Ak nezaznelo, použi minúty dňa z plánu, inak 60.
+- Intenzita: Stredná; "dalo zabrať, ťažké, na doraz, zničený" → Ťažká; "ľahko, regenerácia, pohodička" → Ľahká.
+- Cviky: "n" = PRESNE existujúci názov zo zoznamu "Cviky z histórie", ak ide o ten istý cvik (napr. "bench" → "Bench press"), lebo inak sa rozbijú grafy progresu.
+  Ak nie je v histórii, použi názov z plánu, inak krátky spisovný slovenský názov. "s" = počet sérií, "r" = opakovania, "kg" = váha ako text s desatinnou bodkou (napr. "62.5").
+  Neznáme alebo vlastná váha → "". Rôzne váhy v sériách → "kg" = najťažšia séria, detail daj do "note".
+- "Robili sme deň A/B/C" → cviky, série a opakovania z plánu toho dňa, typ a minúty z plánu; váhy len ak zazneli.
+- Rôzne váhy pre rôznych ľudí na tom istom cviku → urob samostatný tréning pre každého človeka (rovnaký dátum, typ, trvanie), aby sedel jeho progres. Platbu daj len k jednému z nich.
+- Platba: "platil som 8 eur" → paidBy = osoba "Ja", paid = 8. Bez platby paidBy = "" a paid = null. Sumu v Kč prepočítaj na € (25 Kč = 1 €) a pôvodnú sumu napíš do "note".
+- "note": krátko po slovensky to, čo sa nezmestilo do polí (pocity, čo nabudúce). Inak "".
+- Miery: "vážil som 80,5" → measures s weight 80.5. Pás (waist), boky (hips), hrudník (chest), biceps, stehno (thigh) v cm; tuk (fat) v %. Nezadané hodnoty = null.
+- Nevymýšľaj cviky ani váhy, ktoré nezazneli (okrem dňa z plánu).
+
+## Ľudia
+Adriánek, Martínek, Patrik
+
+## Cviky z histórie (platné názvy)
+- Drep s veľkou činkou v klietke
+- Bench press
+- Tlaky s jednoručkami nad hlavu
+- Upažovanie s jednoručkami
+- Tricepsové sťahovanie na kladke
+- Plank
+- Sťahovanie hornej kladky na hrudník
+- Veslovanie na dolnej kladke
+- Rumunský mŕtvy ťah s veľkou činkou
+- Hyperextenzie
+- Krčenie ramien s jednoručkami
+- Bicepsový zdvih s EZ tyčou
+- Leg press
+- Hack drep
+- Predkopávanie na stroji
+- Zakopávanie na stroji
+- Tlaky s jednoručkami na šikmej lavici
+- Zhyby
+- Airbike intervaly
+
+Nepoužívaj staré názvy: „Tricepsové stláčanie na kladke“ → „Tricepsové sťahovanie na kladke“, „Hyperextenzie na rímskej lavici“ → „Hyperextenzie“.
+Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „nový cvik“. Ak má používateľ v chate novší
+„návod pre Claude“ z appky (obsahuje aj cviky z histórie), jeho zoznam cvikov má prednosť.
+
+## Plán
+### Deň A: hrudník, ramená, triceps (Silový, 50 min)
+- Drep s veľkou činkou v klietke: 4 × 8
+- Bench press: 4 × 8
+- Tlaky s jednoručkami nad hlavu: 3 × 10
+- Upažovanie s jednoručkami: 3 × 15
+- Tricepsové sťahovanie na kladke: 3 × 12
+- Plank: 3 × 40 s
+
+### Deň B: chrbát a biceps (Silový, 50 min)
+- Sťahovanie hornej kladky na hrudník: 4 × 10
+- Veslovanie na dolnej kladke: 3 × 10
+- Rumunský mŕtvy ťah s veľkou činkou: 3 × 10
+- Hyperextenzie: 3 × 12–15
+- Krčenie ramien s jednoručkami: 3 × 12
+- Bicepsový zdvih s EZ tyčou: 3 × 12
+
+### Deň C: nohy a kondícia (HIIT / Kruhový, 50 min)
+- Leg press: 3 × 12
+- Hack drep: 3 × 10
+- Predkopávanie na stroji: 3 × 12
+- Zakopávanie na stroji: 3 × 12
+- Tlaky s jednoručkami na šikmej lavici: 3 × 10
+- Zhyby: 3 × max
+- Airbike intervaly: 8 × 20 s naplno / 40 s voľne

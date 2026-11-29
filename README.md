@@ -31,6 +31,11 @@ napr.: *„Prečítaj CLAUDE.md a postav appku podľa postupu.“*
 - Ikony: `npm run icons` (generuje PWA aj Android ikony zo `scripts/gen-icons.mjs`).
 - Prihlasovanie: e-mail + heslo. Prístup k dátam majú len e-maily v tabuľke `allowed_emails`.
 
+## Claude skill (zápis cez chat)
+`npm run skill` vygeneruje prenosný skill `skill/treningovy-zapis/SKILL.md` (z pravidiel v `src/prompt.js` a plánu v `seed.sql`)
+a zip `../treningovy-zapis-skill.zip` na nahratie do claude.ai → Settings → Capabilities → Skills.
+Claude potom na opis tréningu odpovie kódom, ktorý sa vloží do appky cez „📋 Vložiť z chatu“.
+
 ## Zápis z príkazového riadku / cez Claude
 `scripts/td.ps1` zapisuje tréningy a miery priamo do Supabase ako bežný používateľ (RLS, bez secret kľúča).
 Raz: `.\scripts\td.ps1 login` (e-mail + heslo z appky, uloží sa šifrovane cez Windows DPAPI).

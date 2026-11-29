@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "icons": "node scripts/gen-icons.mjs",
+    "skill": "node scripts/export-skill.mjs",
     "android": "vite build && cap sync android"
   },
   "dependencies": {
