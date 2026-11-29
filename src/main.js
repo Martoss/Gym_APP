@@ -505,14 +505,14 @@ $('#fD').onsubmit = async e => {
   if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj API kľúč – Gemini je zadarmo. Bez kľúča použi návod pre chat a vlož odpoveď cez 📋.', true)
   if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie diktátu treba internet.')
   await busy($('#dGo'), async () => {
-    $('#dGo').textContent = 'Spracúvam…'
+    const stop = ticking($('#dGo'), 'Spracúvam…')
     try {
       const r = ai.getProvider() === 'gemini'
         ? await (await import('./gemini.js')).parseEntry(text, dCtx())
         : await (await aiLoad()).parseEntry(text, dCtx(), dSchema)
       dShow(r, r.question)
     } catch (err) { msg($('#dErr'), err.message || 'Spracovanie zlyhalo.') }
-    finally { $('#dGo').textContent = 'Spracovať' }
+    finally { stop(); $('#dGo').textContent = 'Spracovať' }
   })
 }
 $('#dPaste').onclick = async () => {
@@ -552,6 +552,11 @@ $('#dOut').onclick = async e => {
     })
   }
 }
+// Odpočet sekúnd na tlačidle počas spracovania; vráti funkciu na zastavenie
+function ticking(el, label) {
+  const t0 = Date.now(), f = () => { el.textContent = `${label} ${Math.floor((Date.now() - t0) / 1000)} s` }
+  f(); const id = setInterval(f, 500); return () => clearInterval(id)
+}
 // Doplnenie k diktátu: pripojí sa k pôvodnému textu a spracuje sa znova
 function dAnswer() {
   const a = ($('#dAns') && $('#dAns').value || '').trim()
@@ -590,13 +595,13 @@ async function finishGeminiVoice(btn) {
   const audio = await r.stop()
   btn.disabled = true
   await busy($('#dGo'), async () => {
-    $('#dGo').textContent = 'Spracúvam hlas…'
+    const stop = ticking($('#dGo'), 'Spracúvam hlas…')
     try {
       const res = await (await import('./gemini.js')).parseEntry($('#dText').value.trim(), dCtx(), audio)
       if (res.transcript) { const cur = $('#dText').value.trim(); $('#dText').value = cur ? `${cur}\n${res.transcript}` : res.transcript }
       dShow(res, res.question)
     } catch (err) { msg($('#dErr'), err.message || 'Spracovanie hlasu zlyhalo.') }
-    finally { $('#dGo').textContent = 'Spracovať'; btn.disabled = false }
+    finally { stop(); $('#dGo').textContent = 'Spracovať'; btn.disabled = false }
   })
 }
 

@@ -51,11 +51,26 @@ export async function parseEntry(text, ctx, audio) {
     contents: [{ role: 'user', parts }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 8192 },
   }
+  // Rýchlosť: prepis tréningu nepotrebuje "premýšľanie". Ak model úroveň neprijme, skúsi sa LOW, potom bez nastavenia.
+  const call = async level => {
+    const b = level ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: level } } } : body
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 60000)
+    try {
+      const r = await fetch(`${URL(MODEL)}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b), signal: ac.signal })
+      return [r, await r.json().catch(() => ({}))]
+    } finally { clearTimeout(t) }
+  }
   let res, data
   try {
-    res = await fetch(`${URL(MODEL)}?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-    data = await res.json().catch(() => ({}))
-  } catch (err) { throw new GeminiError('Nedá sa spojiť s Gemini. Skontroluj internet.') }
+    for (const level of ['MINIMAL', 'LOW', null]) {
+      [res, data] = await call(level)
+      const m = (data.error && data.error.message) || ''
+      if (!(res.status === 400 && level && /think/i.test(m))) break   // iná chyba alebo úspech → koniec
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') throw new GeminiError('Gemini neodpovedal do 60 s. Skús znova (alebo kratší opis).')
+    throw new GeminiError('Nedá sa spojiť s Gemini. Skontroluj internet.')
+  }
 
   if (!res.ok) {
     const e = data.error || {}, reason = (e.details || []).map(d => d.reason).find(Boolean) || e.status || ''
