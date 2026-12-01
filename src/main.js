@@ -211,15 +211,15 @@ function calendar() {
 function wCard(w, act, title, isNew) {
   const ex = (w.exercises || []).filter(e => e.n)
   const badge = n => isNew && isNew(n) ? ' <span class="newex">nový cvik</span>' : ''
-  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${badge(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">Zmazať</button></div>` : '')}</div>`
+  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${badge(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">🗑 Zmazať</button></div>` : '')}</div>`
 }
 function mCard(m, act, title) {
   const v = MET.filter(([k]) => m[k] != null && m[k] !== '').map(([k, l, u]) => `${l} ${nf(m[k])} ${u}`).join(' · ')
-  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>${title ? esc(title) + ' · ' : ''}Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">Zmazať</button></div>` : '')}</div>`
+  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>${title ? esc(title) + ' · ' : ''}Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">🗑 Zmazať</button></div>` : '')}</div>`
 }
 function dayPanel() {
   const k = st.sel, ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
-  $('#dayPanel').innerHTML = `<h2>${nice(k)}</h2>${ws.map(wCard).join('')}${ms.map(mCard).join('')}${!ws.length && !ms.length ? '<p class="note">V tento deň nie je nič zapísané.</p>' : ''}${canWrite ? `<div class="chips"><button class="btn" data-nw="${k}">+ Tréning v tento deň</button><button class="btn coral" data-nm="${k}">+ Miery</button></div>` : ''}`
+  $('#dayPanel').innerHTML = `<h2>${nice(k)}</h2>${ws.map(w => wCard(w)).join('')}${ms.map(m => mCard(m)).join('')}${!ws.length && !ms.length ? '<p class="note">V tento deň nie je nič zapísané.</p>' : ''}${canWrite ? `<div class="chips"><button class="btn" data-nw="${k}">+ Tréning v tento deň</button><button class="btn coral" data-nm="${k}">+ Miery</button></div>` : ''}`
 }
 $('#cal').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return; const k = b.dataset.k
@@ -326,7 +326,7 @@ function exRow(e = {}) {
   d.querySelector('.x').onclick = () => d.remove(); $('#exRows').append(d)
 }
 function openW(w, date) {
-  editW = w && w.id ? w.id : null; $('#fWt').textContent = editW ? 'Upraviť tréning' : 'Nový tréning'
+  editW = w && w.id ? w.id : null; $('#fWt').textContent = editW ? 'Upraviť tréning' : 'Nový tréning'; $('#wDel').hidden = !editW
   $('#wDate').value = w ? w.date : (date || today()); wWho = w ? [...(w.who || [])] : (st.who !== 'all' ? [st.who] : [...PEOPLE]); wType = w ? w.type : 'Silový'; wInt = w ? w.intensity : 'Stredná'
   wPay = w && w.paidBy || ''; $('#wAmt').value = w && w.paid != null ? w.paid : ''; $('#wMin').value = w ? w.minutes : 60; $('#wMinO').textContent = $('#wMin').value + ' min'; $('#wNote').value = w ? w.note || '' : ''
   $('#exList').innerHTML = [...new Set([...W.flatMap(x => (x.exercises || []).map(e => exName(e.n))), ...EXERCISES.map(e => e.n)].filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('')
@@ -387,7 +387,7 @@ $('#fM').onclick = e => {
   else if (t.dataset.d != null) { $('#mDate').value = iso(add(new Date(), -t.dataset.d)) }
 }
 function openM(m, date) {
-  editM = m && m.id ? m.id : null; $('#fMt').textContent = editM ? 'Upraviť meranie' : 'Nové meranie'
+  editM = m && m.id ? m.id : null; $('#fMt').textContent = editM ? 'Upraviť meranie' : 'Nové meranie'; $('#mDel').hidden = !editM
   $('#mDate').value = m ? m.date : (date || today()); mWho = m ? m.who : (st.who !== 'all' ? st.who : PEOPLE[0])
   MET.forEach(([k]) => $('#m_' + k).value = m && m[k] != null ? m[k] : ''); $('#mNote').value = m ? m.note || '' : ''; $('#mErr').textContent = ''; mChips(); open('#ovM')
 }
@@ -744,14 +744,34 @@ document.body.addEventListener('click', async e => {
   const b = e.target.closest('[data-ew],[data-em],[data-dw],[data-dm],[data-nw],[data-nm]'); if (!b) return; const d = b.dataset
   if (d.ew) openW(W.find(w => w.id === d.ew)); else if (d.em) openM(M.find(m => m.id === d.em))
   else if (d.nw) openW(null, d.nw); else if (d.nm) openM(null, d.nm)
-  else {
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Naozaj zmazať?'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Zmazať' } }, 4000); return }
-    if (!navigator.onLine) { b.textContent = 'Si offline'; return }
-    try {
-      if (d.dw) { await db.deleteWorkout(d.dw); await reload('workouts') } else { await db.deleteMeasure(d.dm); await reload('measures') }
-    } catch (err) { b.textContent = 'Nepodarilo sa' }
-  }
+  else removeEntry(d.dw ? 'w' : 'm', d.dw || d.dm)
 })
+
+/* mazanie s potvrdením a možnosťou vrátiť späť */
+let toastT = null
+function toast(html, ms = 6000) {
+  const t = $('#toast'); t.innerHTML = html; t.hidden = false
+  clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true }, ms)
+}
+async function removeEntry(kind, id) {
+  const isW = kind === 'w', rec = isW ? W.find(w => w.id === id) : M.find(m => m.id === id)
+  if (!rec) return
+  const what = isW ? `tréning ${rec.type} (${nice(rec.date)}, ${(rec.who || []).join(' a ')})` : `meranie ${rec.who} (${nice(rec.date)})`
+  if (!confirm(`Naozaj zmazať ${what}?`)) return
+  if (!navigator.onLine) return toast(esc(offlineMsg))
+  try {
+    if (isW) await db.deleteWorkout(id); else await db.deleteMeasure(id)
+    close(); await reload(isW ? 'workouts' : 'measures')
+    toast(`${isW ? 'Tréning' : 'Meranie'} je zmazaný. <button type="button" id="undoDel">Vrátiť späť</button>`)
+    $('#undoDel').onclick = async () => {
+      $('#toast').hidden = true
+      try { if (isW) await db.saveWorkout(rec); else await db.saveMeasure(rec); await reload(isW ? 'workouts' : 'measures'); toast('Vrátené späť.', 2500) }
+      catch (err) { toast('Nepodarilo sa vrátiť: ' + esc(errText(err))) }
+    }
+  } catch (err) { toast('Nepodarilo sa zmazať: ' + esc(errText(err))) }
+}
+$('#wDel').onclick = () => { if (editW) removeEntry('w', editW) }
+$('#mDel').onclick = () => { if (editM) removeEntry('m', editM) }
 
 /* routing + render */
 function render() {

@@ -77,8 +77,10 @@ export async function saveWorkout(w, id) {
   if (id) check(await sb.from('workouts').update(row).eq('id', id).select('id'))
   else check(await sb.from('workouts').insert(row).select('id'))
 }
+// Mazanie overí, že sa naozaj niečo zmazalo (RLS by inak potichu nezmazala nič)
+const gone = rows => { if (!rows || !rows.length) throw new Error('Záznam sa nepodarilo zmazať – možno už neexistuje alebo nemáš prístup.') }
 export async function deleteWorkout(id) {
-  check(await sb.from('workouts').delete().eq('id', id))
+  gone(check(await sb.from('workouts').delete().eq('id', id).select('id')))
 }
 
 export async function listMeasures() {
@@ -90,7 +92,7 @@ export async function saveMeasure(m, id) {
   else check(await sb.from('measures').insert(row).select('id'))
 }
 export async function deleteMeasure(id) {
-  check(await sb.from('measures').delete().eq('id', id))
+  gone(check(await sb.from('measures').delete().eq('id', id).select('id')))
 }
 
 export async function getPlan() {

@@ -110,6 +110,13 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 [hidden]{display:none!important}
 .bnav{display:none}
 
+/* mazanie */
+.btn.danger{background:transparent;color:var(--coral);border:1.5px solid var(--coral)}
+.entry .act button.del{border:1.5px solid var(--coral);border-radius:8px;padding:4px 10px;margin-left:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgb(0 0 0/.25)}
+.toast button{background:none;border:0;color:var(--coral);font-weight:700;cursor:pointer;font-size:15px;padding:4px 0}
+@media(min-width:701px){.toast{bottom:24px}}
+
 /* aktualizácia */
 .upd{background:var(--soft);border-radius:14px;padding:10px 12px;margin-top:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:15px}
 .upd span{flex:1;min-width:180px}
