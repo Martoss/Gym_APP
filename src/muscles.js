@@ -1,13 +1,13 @@
 // Svalová mapa (spredu + zozadu) – štylizované SVG, zvýraznenie podľa záťaže 1–3.
 export const MUSCLES = {
-  chest: 'Hrudník', front_delt: 'Predné plecia', side_delt: 'Bočné plecia', rear_delt: 'Zadné plecia',
+  chest_upper: 'Horný hrudník', chest: 'Stredný hrudník', chest_lower: 'Spodný hrudník', front_delt: 'Predné plecia', side_delt: 'Bočné plecia', rear_delt: 'Zadné plecia',
   traps: 'Trapézy', lats: 'Široký sval chrbta', mid_back: 'Stred chrbta', lower_back: 'Spodný chrbát',
-  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Predlaktia', abs: 'Brucho',
+  biceps: 'Biceps', triceps: 'Triceps', forearms: 'Predlaktia', abs: 'Horné brucho', abs_lower: 'Spodné brucho', obliques: 'Šikmé svaly brucha',
   glutes: 'Zadok', quads: 'Predné stehná', hamstrings: 'Zadné stehná', calves: 'Lýtka',
 }
 export const GROUPS = {
-  'Hrudník': ['chest'], 'Chrbát': ['lats', 'mid_back', 'lower_back', 'traps'], 'Plecia': ['front_delt', 'side_delt', 'rear_delt'],
-  'Ruky': ['biceps', 'triceps', 'forearms'], 'Nohy': ['quads', 'hamstrings', 'glutes', 'calves'], 'Brucho': ['abs'],
+  'Hrudník': ['chest_upper', 'chest', 'chest_lower'], 'Chrbát': ['lats', 'mid_back', 'lower_back', 'traps'], 'Plecia': ['front_delt', 'side_delt', 'rear_delt'],
+  'Ruky': ['biceps', 'triceps', 'forearms'], 'Nohy': ['quads', 'hamstrings', 'glutes', 'calves'], 'Brucho': ['abs', 'abs_lower', 'obliques'],
 }
 export const LEVEL = { 3: 'hlavný', 2: 'pomocný', 1: 'stabilizácia' }
 
@@ -17,14 +17,16 @@ const FRONT = [
   ['traps', [[54, 26], [64, 31], [55, 31]]],
   ['side_delt', [[71, 32], [78, 36], [80, 45], [76, 47], [76, 38]]],
   ['front_delt', [[64, 31], [71, 32], [76, 38], [75, 47], [69, 46], [63, 38]]],
-  ['chest', [[51, 33], [62, 33], [68, 44], [66, 53], [58, 56], [51, 55]]],
+  ['chest_upper', [[51, 33], [62, 33], [66, 41], [51, 41]]],
+  ['chest', [[51, 41], [66, 41], [68, 44], [67, 49], [51, 49]]],
+  ['chest_lower', [[51, 49], [67, 49], [66, 53], [58, 56], [51, 55]]],
   ['biceps', [[69, 48], [76, 48], [79, 58], [77, 68], [71, 68], [68, 58]]],
   ['forearms', [[71, 70], [78, 70], [82, 82], [81, 94], [76, 96], [72, 84]]],
-  ['abs', [[57, 57], [66, 56], [64, 74], [62, 88], [57, 90]]],
+  ['obliques', [[57, 57], [66, 56], [64, 74], [62, 88], [57, 90]]],
   ['quads', [[52, 104], [62, 98], [67, 112], [66, 134], [62, 146], [55, 146], [52, 130]]],
   ['calves', [[55, 155], [63, 154], [62, 172], [60, 186], [56, 186], [55, 170]]],
 ]
-const FRONT_C = [['abs', [[44, 57], [56, 57], [56.5, 90], [50, 94], [43.5, 90]]]]
+const FRONT_C = [['abs', [[44, 57], [56, 57], [56.3, 74], [43.7, 74]]], ['abs_lower', [[43.7, 74], [56.3, 74], [56.5, 90], [50, 94], [43.5, 90]]]]
 const BACK = [
   ['rear_delt', [[65, 32], [72, 32], [78, 37], [78, 46], [72, 46], [66, 38]]],
   ['mid_back', [[57, 38], [66, 38], [68, 48], [60, 52], [51, 54]]],

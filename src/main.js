@@ -19,7 +19,7 @@ import './style.css'
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import * as db from './db.js'
 import { EXERCISES, CATS, BASICS, REST, FOOD, byName, variantsOf, planVariantsOf } from './exercises.js'
-import { PLAN_V2 } from './plan.js'
+import { PLAN_CUR } from './plan.js'
 import { figureSVG } from './figure.js'
 import { bodyMapSVG, muscleList, MUSCLES, GROUPS, LEVEL } from './muscles.js'
 import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
@@ -301,31 +301,86 @@ function lastEntry(n, who) {
 }
 /** Dvojitá progresia: všetky série po 10 → +2,5 kg a 8 opakovaní; inak rovnaká váha a o opakovanie viac (v rozsahu 8–10). */
 function suggest(n, who, planSets) {
-  const l = lastEntry(n, who); if (!l || !l.kg) return null
+  const l = lastEntry(n, who); if (!l) return null
+  if (byName[n] && byName[n].timed) {   // cvik na čas (plank): cieľ 60 s, potom +10 s
+    if (!l.r) return null
+    return { timed: true, r: l.r < 60 ? Math.min(60, l.r + 10) : l.r + 10, up: true, l }
+  }
+  if (!l.kg) return null
   const sets = Math.min(3, parseInt(planSets) || 3)
   if (l.r >= REP_HI && l.s >= sets) return { kg: l.kg + KG_STEP, r: REP_LO, up: true, l }
   return { kg: l.kg, r: Math.min(REP_HI, Math.max(REP_LO, l.r + 1)), up: false, l }
 }
-const sugText = sg => !sg ? '' : `Minule ${sg.l.s || '?'}×${sg.l.r || '?'} @ ${nf(sg.l.kg)} kg → ` +
-  (sg.up ? `pridaj: ${nf(sg.kg)} kg × ${sg.r}` : `${nf(sg.kg)} kg, cieľ ${sg.r} opakovaní`)
+const sugText = sg => {
+  if (!sg) return ''
+  if (sg.timed) return `Minule ${sg.l.r} s → skús ${sg.r} s`
+  const last = `Minule ${sg.l.s || '?'}×${sg.l.r || '?'} @ ${nf(sg.l.kg)} kg`
+  return sg.up ? `${last} → pridaj: ${nf(sg.kg)} kg × ${sg.r}`
+    : `${last} → zostaň na ${nf(sg.kg)} kg, cieľ ${sg.r} opakovaní (pri ${REP_HI} pridáš ${nf(KG_STEP)} kg)`
+}
 const lastDone = (n, who) => { const w = sortDesc(ofWho(who).filter(w => (w.exercises || []).some(e => exName(e.n) === n)))[0]; return w ? w.date : '' }
-function logPlanDay(i, variation) {
+// série × opakovania pre zvolený cvik: plán je na čas (plank) a zvolený cvik nie → 3 × 8–10 (a naopak)
+function slotSR(x, n) {
+  const baseTimed = !!(byName[exName(x.n)] || {}).timed, timed = !!(byName[n] || {}).timed
+  if (baseTimed && !timed) return ['3', '8–10']
+  if (!baseTimed && timed) return ['1', 'max (cieľ 60 s)']
+  return [x.s, x.r]
+}
+const planWho = () => st.who !== 'all' ? [st.who] : PEOPLE.slice(0, 2)
+const planAdv = who => { const me = ai.getMe(); return me && who.includes(me) ? [me] : who.slice(0, 1) }
+/** Zápis dňa plánu; picks = zvolený cvik pre každé miesto (inak pôvodné z plánu) */
+function logPlanDay(i, picks) {
   const d = PLAN.days[i]; if (!d) return
-  const who = st.who !== 'all' ? [st.who] : PEOPLE.slice(0, 2)
-  const me = ai.getMe(), adv = me && who.includes(me) ? [me] : who.slice(0, 1)
-  const used = new Set()
-  const exercises = (d.ex || []).map(x => {
-    let n = exName(x.n)
-    if (variation) {   // variácia, ktorú si najdlhšie nerobil (nikdy = prvá)
-      const alts = planVariantsOf(n).filter(a => !used.has(a))
-      if (alts.length) n = alts.reduce((b, a) => lastDone(a, adv) < lastDone(b, adv) ? a : b)
-    }
-    used.add(n)
-    const sg = suggest(n, adv, x.s)
-    return { n, s: String(parseInt(x.s) || ''), r: sg ? String(sg.r) : String(parseInt(x.r) || ''), kg: sg ? String(sg.kg) : '' }
+  const who = planWho(), adv = planAdv(who)
+  const exercises = (d.ex || []).map((x, k) => {
+    const n = (picks && picks[k]) || exName(x.n), timed = byName[n] && byName[n].timed, [ps, pr] = slotSR(x, n)
+    const sg = suggest(n, adv, ps)
+    return { n, s: String(parseInt(ps) || ''), r: sg ? String(sg.r) : timed ? '60' : String(parseInt(pr) || ''), kg: sg && !sg.timed ? String(sg.kg) : '' }
   })
+  const varied = picks && picks.some((p, k) => p !== exName(d.ex[k].n))
   close()
-  openW({ date: today(), who, type: d.type || 'Silový', minutes: d.minutes || 60, intensity: 'Stredná', note: variation ? `${d.name} (variácia)` : d.name, exercises })
+  openW({ date: today(), who, type: d.type || 'Silový', minutes: d.minutes || 60, intensity: 'Stredná', note: varied ? `${d.name} (variácia)` : d.name, exercises })
+}
+/* Výber variácií pre deň: pri každom cviku možnosti na tie isté svaly, zvýraznené zmeny oproti minulému tréningu tohto dňa */
+let chooser = null
+function openChooser(i) {
+  const d = PLAN.days[i]; if (!d) return
+  const adv = planAdv(planWho())
+  const last = sortDesc(ofWho(adv)).find(w => planDayOf(w) === i)
+  const used = new Set()
+  const slots = (d.ex || []).map(x => {
+    const base = exName(x.n), opts = [...new Set([base, ...planVariantsOf(base), ...variantsOf(base)])]
+    const prev = last ? opts.find(o => (last.exercises || []).some(e => exName(e.n) === o)) || null : null
+    // návrh: iná možnosť ako minule (alebo ako v pláne), ktorú si najdlhšie nerobil; v rámci dňa sa neopakuje
+    const cand = opts.filter(o => o !== (prev || base) && !used.has(o))
+    const pick = cand.length ? cand.reduce((b, a) => lastDone(a, adv) < lastDone(b, adv) ? a : b) : (prev || base)
+    used.add(pick)
+    return { x, opts, prev, pick }
+  })
+  chooser = { i, slots, last }
+  renderChooser(); close(); open('#ovV'); $('#vBody').scrollTop = 0
+}
+function renderChooser() {
+  const { i, slots, last } = chooser, d = PLAN.days[i]
+  const changed = slots.filter(s => s.prev ? s.pick !== s.prev : s.pick !== exName(s.x.n)).length
+  $('#vBody').innerHTML = `<h2>${esc(d.name)}</h2>
+    <p class="note" style="margin:0">${last ? `Minulý tréning tohto dňa: ${esc(nice(last.date))}. Zmenené cviky sú zvýraznené.` : 'Tento deň ste ešte necvičili – zmeny sa porovnávajú s plánom.'} Ťukni na inú možnosť a cvik sa vymení.</p>
+    ${slots.map((s, k) => {
+      const ref = s.prev || exName(s.x.n), chg = s.pick !== ref
+      return `<section class="vslot${chg ? ' chg' : ''}">
+        <div class="vs-h"><span class="vs-n">${k + 1}</span><b>${esc(s.pick)}</b><span class="vs-sr">${slotSR(s.x, s.pick).map(esc).join(' × ')}</span></div>
+        <p class="vs-prev">${chg ? `${s.prev ? 'Minule' : 'V pláne'}: ${esc(ref)} → <b>dnes iný cvik</b>` : s.prev ? 'Rovnaký cvik ako minule' : 'Podľa plánu'}</p>
+        ${s.opts.length > 1 ? `<div class="chips">${s.opts.map(o => `<button type="button" class="chip sm${o === s.pick ? ' on' : ''}" data-vs="${k}" data-vo="${esc(o)}">${esc(o)}${o === s.prev ? '<small> · minule</small>' : ''}</button>`).join('')}</div>` : ''}
+      </section>`
+    }).join('')}
+    <div class="foot"><button type="button" class="btn ghost" data-close>Zrušiť</button><button type="button" class="btn" id="vGo">Zapísať tréning${changed ? ` · ${changed} ${pl(changed, 'zmena', 'zmeny', 'zmien')}` : ''}</button></div>`
+  $('#vBody').querySelector('[data-close]').onclick = close
+  $('#vGo').onclick = () => logPlanDay(chooser.i, chooser.slots.map(s => s.pick))
+}
+$('#vBody').onclick = e => {
+  const b = e.target.closest('[data-vs]'); if (!b || !chooser) return
+  chooser.slots[Number(b.dataset.vs)].pick = b.dataset.vo
+  const y = $('#vBody').scrollTop; renderChooser(); $('#vBody').scrollTop = y
 }
 // ktorý deň plánu bol tréning (podľa poznámky, inak podľa zhody cvikov vrátane variácií; aspoň 2 zhody)
 function planDayOf(w) {
@@ -480,7 +535,7 @@ function plan() {
 }
 document.body.addEventListener('click', e => {
   const b = e.target.closest('[data-plan],[data-planv]'); if (!b || !PLAN) return
-  if (b.dataset.planv != null) logPlanDay(Number(b.dataset.planv), true); else logPlanDay(Number(b.dataset.plan), false)
+  if (b.dataset.planv != null) openChooser(Number(b.dataset.planv)); else logPlanDay(Number(b.dataset.plan))
 })
 
 /* forms */
@@ -981,7 +1036,7 @@ async function reload(which) {
     if (all || which === 'plans') jobs.push(db.getPlan().then(v => {
       PLAN = v
       // starší plán (12–15 opakovaní) → nový plán v2 pre všetkých; uloží ho prvý telefón s novou verziou
-      if (!v || (v.version || 1) < PLAN_V2.version) { PLAN = PLAN_V2; db.savePlan(PLAN_V2).catch(() => { }) }
+      if (!v || (v.version || 1) < PLAN_CUR.version) { PLAN = PLAN_CUR; db.savePlan(PLAN_CUR).catch(() => { }) }
     }))
     await Promise.all(jobs)
     setStatus(navigator.onLine ? '' : offlineMsg)

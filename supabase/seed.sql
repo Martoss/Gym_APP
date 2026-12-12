@@ -21,27 +21,27 @@ insert into public.workouts (date, who, type, minutes, intensity, exercises, not
 
 insert into public.plans (id, data) values ('main', $json$
 {
-  "version": 2,
+  "version": 3,
   "title": "Plán pre Solospace Gym, Provazníkova 40, Brno",
   "intro": "3 tréningy týždenne (napr. po, st, pi), medzi nimi deň oddychu. Cvičíte spolu rovnaké cviky, každý so svojou váhou. Pri väčšine cvikov 8–10 opakovaní – keď zvládneš všetky série po 10, pridaj váhu a začni znova od 8. Rezervovaný čas zahŕňa aj prezlečenie a sprchu, preto je každý deň na zhruba 50 minút cvičenia. Začnite 5 minútami na airbiku.",
   "days": [
     {
       "name": "Deň A: hrudník, ramená, triceps",
-      "focus": "Klietka, jednoručky, kladka",
+      "focus": "Klietka, lavica, jednoručky, kladka",
       "type": "Silový",
       "minutes": 50,
       "ex": [
-        {
-          "n": "Drep s veľkou činkou v klietke",
-          "s": "4",
-          "r": "8–10",
-          "tip": "Bezpečnostné ramená nastavte tesne pod spodnú polohu drepu."
-        },
         {
           "n": "Bench press",
           "s": "4",
           "r": "8–10",
           "tip": "V klietke s bezpečnostnými ramenami, druhý istí."
+        },
+        {
+          "n": "Tlaky s jednoručkami na šikmej lavici",
+          "s": "3",
+          "r": "8–10",
+          "tip": "Opierka asi 30° – horný hrudník."
         },
         {
           "n": "Tlaky s jednoručkami nad hlavu",
@@ -63,14 +63,15 @@ insert into public.plans (id, data) values ('main', $json$
         },
         {
           "n": "Plank",
-          "s": "3",
-          "r": "40 s"
+          "s": "1",
+          "r": "max (cieľ 60 s)",
+          "tip": "Na čas: jedna séria čo najdlhšie, potom pridávaj po 10 s."
         }
       ]
     },
     {
       "name": "Deň B: chrbát a biceps",
-      "focus": "Kladky, hyperextenzia, hrazda",
+      "focus": "Kladky, hyperextenzia, jednoručky",
       "type": "Silový",
       "minutes": 50,
       "ex": [
@@ -112,21 +113,21 @@ insert into public.plans (id, data) values ('main', $json$
       ]
     },
     {
-      "name": "Deň C: nohy a kondícia",
-      "focus": "Leg press, hack drep, airbike",
+      "name": "Deň C: nohy, brucho a kondícia",
+      "focus": "Klietka, leg press, stroje, hrazda, airbike",
       "type": "HIIT / Kruhový",
       "minutes": 50,
       "ex": [
         {
+          "n": "Drep s veľkou činkou v klietke",
+          "s": "4",
+          "r": "8–10",
+          "tip": "Bezpečnostné ramená nastavte tesne pod spodnú polohu drepu."
+        },
+        {
           "n": "Leg press",
           "s": "3",
           "r": "8–10"
-        },
-        {
-          "n": "Hack drep",
-          "s": "3",
-          "r": "8–10",
-          "tip": "Na tom istom stroji ako leg press."
         },
         {
           "n": "Predkopávanie na stroji",
@@ -139,15 +140,16 @@ insert into public.plans (id, data) values ('main', $json$
           "r": "8–10"
         },
         {
-          "n": "Tlaky s jednoručkami na šikmej lavici",
+          "n": "Výpony na lýtka s jednoručkami",
           "s": "3",
-          "r": "8–10"
+          "r": "8–10",
+          "tip": "Hore na sekundu zastav."
         },
         {
-          "n": "Zhyby",
+          "n": "Zdvíhanie nôh vo vise",
           "s": "3",
-          "r": "max",
-          "tip": "Kto ešte nezvládne, robí pomalé spúšťanie zhora."
+          "r": "8–10",
+          "tip": "Najprv s pokrčenými kolenami."
         },
         {
           "n": "Airbike intervaly",
@@ -159,11 +161,12 @@ insert into public.plans (id, data) values ('main', $json$
   ],
   "rules": [
     "Opakovania 8–10 (dvojitá progresia): s rovnakou váhou pridávaj opakovania. Keď zvládneš všetky série po 10, nabudúce pridaj 2,5 kg a začni znova od 8. Appka ti to pri zápise predvyplní.",
+    "Plank sa robí na čas: 1 séria čo najdlhšie. Cieľ na začiatok je 60 sekúnd, potom pridávaj po 10 s.",
     "Pri každom cviku si zapíšte váhu a opakovania – bez toho appka nevie poradiť, kedy pridať.",
     "Posledné 1–2 opakovania majú byť ťažké, ale technicky čisté. Ak sa pohyb kazí, uber.",
     "Medzi sériami 1,5–2 minúty. Keď cvičí jeden, druhý oddychuje alebo istí.",
     "Medzi tréningami aspoň 1 deň oddychu (napr. po–st–pi). Appka ti v Prehľade ukáže, či je dnes tréning alebo oddych.",
-    "Keď vás cviky omrzia, dajte 🔀 Zapísať s variáciami – vymení cviky za iné na tie isté svaly.",
+    "Keď vás cviky omrzia, dajte Zapísať s variáciami – pri každom cviku si vyberiete inú možnosť na tie isté svaly a uvidíte, čo sa oproti minule zmenilo.",
     "Rezervácia beží aj počas prezliekania a sprchy, nechajte si na to 10 minút.",
     "Uterák je v gyme povinný a PIN nájdete v účte cez Zobraziť PIN 24 hodín pred termínom.",
     "Kardio je tam len airbike, bežecký pás ani veslo nemajú."
