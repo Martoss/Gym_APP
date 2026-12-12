@@ -21,6 +21,7 @@ import * as db from './db.js'
 import { EXERCISES, CATS, BASICS, REST, FOOD, byName, variantsOf, planVariantsOf } from './exercises.js'
 import { PLAN_V2 } from './plan.js'
 import { figureSVG } from './figure.js'
+import { bodyMapSVG, muscleList, MUSCLES, GROUPS, LEVEL } from './muscles.js'
 import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
 
 const NATIVE = Capacitor.isNativePlatform()
@@ -315,16 +316,22 @@ function todayCard() {
   el.innerHTML = `<div class="todayc">${h}</div>`
 }
 /* knižnica cvikov a návody */
-let libCat = 'Všetky'
+let libCat = 'Všetko náradie', libMus = 'Všetky svaly'
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { return false } }
 function renderLib() {
   const dl = list => '<dl>' + list.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') + '</dl>'
   $('#lBasics').innerHTML = dl(BASICS); $('#lRest').innerHTML = dl(REST); $('#lFood').innerHTML = dl(FOOD)
-  $('#lCats').innerHTML = ['Všetky', ...CATS].map(c => `<button type="button" class="chip${libCat === c ? ' on' : ''}" data-lcat="${esc(c)}">${esc(c)}</button>`).join('')
-  $('#lGrid').innerHTML = EXERCISES.filter(e => libCat === 'Všetky' || e.cat === libCat)
-    .map(e => `<button type="button" class="lcard" data-guide="${esc(e.n)}">${figureSVG(e, 'end')}<b>${esc(e.n)}</b><span>${esc(e.muscles)}</span></button>`).join('')
+  $('#lMus').innerHTML = ['Všetky svaly', ...Object.keys(GROUPS)].map(c => `<button type="button" class="chip${libMus === c ? ' on' : ''}" data-lmus="${esc(c)}">${esc(c)}</button>`).join('')
+  $('#lCats').innerHTML = ['Všetko náradie', ...CATS].map(c => `<button type="button" class="chip${libCat === c ? ' on' : ''}" data-lcat="${esc(c)}">${esc(c)}</button>`).join('')
+  const hitsGroup = e => libMus === 'Všetky svaly' || GROUPS[libMus].some(k => (e.m[k] || 0) >= 3)
+  const list = EXERCISES.filter(e => (libCat === 'Všetko náradie' || e.cat === libCat) && hitsGroup(e))
+  $('#lGrid').innerHTML = list.length ? list.map(e => {
+    const prim = muscleList(e.m).filter(([, v]) => v === 3).map(([k]) => MUSCLES[k])
+    return `<button type="button" class="lcard" data-guide="${esc(e.n)}">${figureSVG(e, 'end')}<b>${esc(e.n)}</b><span class="lm">${prim.map(p => `<i>${esc(p)}</i>`).join('')}</span></button>`
+  }).join('') : '<p class="note">Žiadny cvik pre túto kombináciu – skús iný filter.</p>'
 }
 $('#lCats').onclick = e => { const b = e.target.closest('[data-lcat]'); if (b) { libCat = b.dataset.lcat; renderLib() } }
+$('#lMus').onclick = e => { const b = e.target.closest('[data-lmus]'); if (b) { libMus = b.dataset.lmus; renderLib() } }
 function lastKgFor(n) {
   const me = ai.getMe(), who = me ? [me] : names()
   const x = [...W].filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1)
@@ -336,18 +343,29 @@ function openGuide(n) {
   const last = lastKgFor(n), sg = suggest(n, advWho(), 3), vs = variantsOf(n)
   const fig = reduceMotion()
     ? `<div class="gfig2"><figure>${figureSVG(g, 'start')}1. začiatok</figure><figure>${figureSVG(g, 'end')}2. koniec</figure></div>`
-    : `<div class="gfig">${figureSVG(g, 'anim')}</div>`
-  $('#gBody').innerHTML = `<h2>${esc(g.n)}</h2>
-    <div class="gmeta"><span>${esc(g.cat)}</span><span>${esc(g.muscles)}</span></div>
+    : `<div class="gfig">${figureSVG(g, 'anim')}<span class="gfig-l">▶ ukážka pohybu</span></div>`
+  const ml = muscleList(g.m), prim = ml.filter(([, v]) => v === 3).map(([k]) => MUSCLES[k])
+  const dots = v => [1, 2, 3].map(i => `<i class="${i <= v ? 'on l' + v : ''}"></i>`).join('')
+  $('#gBody').innerHTML = `
+    <div class="ghead"><h2>${esc(g.n)}</h2>
+      <div class="gmeta"><span>${esc(g.cat)}</span>${prim.length ? `<span class="hot">💪 ${esc(prim.join(', '))}</span>` : ''}</div></div>
     ${fig}
-    <p class="note" style="margin:0"><b>Náradie:</b> ${esc(g.eq)}</p>
-    <div><h3>Ako na to</h3><ol>${g.how.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
-    <div><h3>Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-    <div class="gtip"><b>Tip pre začiatočníka:</b> ${esc(g.tip)}<br><b>Opakovania:</b> 8–10. Keď dáš všetky série po 10, pridaj ${nf(KG_STEP)} kg a začni od 8.${sg ? `<br><b>Pre teba:</b> ${esc(sugText(sg))}` : last ? `<br><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})` : ''}</div>
-    ${vs.length ? `<div><h3>Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 6px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p><div class="chips">${vs.map(v => `<button type="button" class="chip" data-guide="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>` : ''}
+    <section class="gcard"><h3>💪 Čo precvičíš a ako veľmi</h3>
+      <div class="gmus">${bodyMapSVG(g.m)}
+        <ul class="mload">${ml.map(([k, v]) => `<li><span>${esc(MUSCLES[k])}</span><span class="dots" aria-label="${LEVEL[v]}">${dots(v)}</span><em>${LEVEL[v]}</em></li>`).join('')}</ul></div>
+      <div class="mleg"><span><i class="l3"></i>hlavný</span><span><i class="l2"></i>pomocný</span><span><i class="l1"></i>stabilizácia</span></div>
+    </section>
+    <section class="gcard"><h3>🏋️ Náradie</h3><p>${esc(g.eq)}</p></section>
+    <section class="gcard"><h3>📋 Ako na to</h3><ol class="steps">${g.how.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol></section>
+    <section class="gcard warn"><h3>⚠️ Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>
+    <section class="gcard tip"><h3>💡 Tip pre začiatočníka</h3><p>${esc(g.tip)}</p>
+      <p><b>Opakovania 8–10.</b> Keď dáš všetky série po 10, pridaj ${nf(KG_STEP)} kg a začni od 8.</p>
+      ${sg ? `<p class="mine"><b>Pre teba:</b> ${esc(sugText(sg))}</p>` : last ? `<p class="mine"><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})</p>` : ''}</section>
+    ${vs.length ? `<section><h3>🔀 Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 8px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p>
+      <div class="vgrid">${vs.map(v => { const x = byName[v]; return `<button type="button" class="vcard" data-guide="${esc(v)}">${figureSVG(x, 'end')}<b>${esc(v)}</b><span>${esc(muscleList(x.m).filter(([, l]) => l === 3).map(([k]) => MUSCLES[k]).join(', '))}</span></button>` }).join('')}</div></section>` : ''}
     <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button>${canWrite ? `<button type="button" class="btn" data-gadd="${esc(g.n)}">+ Zapísať do tréningu</button>` : ''}</div>`
   $('#gBody').querySelector('[data-close]').onclick = close
-  open('#ovG')
+  open('#ovG'); $('#gBody').scrollTop = 0
 }
 document.body.addEventListener('click', e => {
   const b = e.target.closest('[data-guide],[data-gadd]'); if (!b) return

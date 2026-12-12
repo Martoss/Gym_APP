@@ -500,6 +500,45 @@ export const EXERCISES = [
   },
 ]
 
+// Záťaž svalov: 3 = hlavný, 2 = pomocný, 1 = stabilizácia (kľúče z muscles.js)
+const LOAD = {
+  'Drep s veľkou činkou v klietke': { quads: 3, glutes: 3, lower_back: 2, abs: 2, hamstrings: 1, calves: 1 },
+  'Bench press': { chest: 3, front_delt: 2, triceps: 2 },
+  'Rumunský mŕtvy ťah s veľkou činkou': { hamstrings: 3, glutes: 3, lower_back: 2, forearms: 1, traps: 1 },
+  'Bicepsový zdvih s EZ tyčou': { biceps: 3, forearms: 2 },
+  'Tlaky s jednoručkami nad hlavu': { front_delt: 3, side_delt: 2, triceps: 2, traps: 1 },
+  'Upažovanie s jednoručkami': { side_delt: 3, front_delt: 1, traps: 1 },
+  'Krčenie ramien s jednoručkami': { traps: 3, forearms: 2 },
+  'Tlaky s jednoručkami na šikmej lavici': { chest: 3, front_delt: 2, triceps: 2 },
+  'Tlaky s jednoručkami na rovnej lavici': { chest: 3, front_delt: 2, triceps: 2 },
+  'Bicepsový zdvih s jednoručkami': { biceps: 3, forearms: 2 },
+  'Kladivové zdvihy s jednoručkami': { forearms: 3, biceps: 2 },
+  'Veslovanie s jednoručkou v predklone': { lats: 3, mid_back: 2, biceps: 2, rear_delt: 1 },
+  'Goblet drep s jednoručkou': { quads: 3, glutes: 2, abs: 2, lower_back: 1 },
+  'Výpady s jednoručkami': { quads: 3, glutes: 3, hamstrings: 1, abs: 1, calves: 1 },
+  'Rumunský mŕtvy ťah s jednoručkami': { hamstrings: 3, glutes: 3, lower_back: 2, forearms: 1 },
+  'Francúzsky tlak s jednoručkou': { triceps: 3 },
+  'Tricepsové sťahovanie na kladke': { triceps: 3, forearms: 1 },
+  'Sťahovanie hornej kladky na hrudník': { lats: 3, biceps: 2, mid_back: 2, rear_delt: 1 },
+  'Veslovanie na dolnej kladke': { mid_back: 3, lats: 3, biceps: 2, rear_delt: 2 },
+  'Leg press': { quads: 3, glutes: 2, hamstrings: 1 },
+  'Hack drep': { quads: 3, glutes: 2 },
+  'Predkopávanie na stroji': { quads: 3 },
+  'Zakopávanie na stroji': { hamstrings: 3, calves: 1 },
+  'Plank': { abs: 3, front_delt: 1, glutes: 1 },
+  'Hyperextenzie': { lower_back: 3, glutes: 2, hamstrings: 2 },
+  'Zhyby': { lats: 3, biceps: 2, mid_back: 2, forearms: 2, abs: 1 },
+  'Airbike intervaly': { quads: 2, glutes: 1, hamstrings: 1, calves: 1, front_delt: 1, chest: 1 },
+  'Kliky': { chest: 3, triceps: 2, front_delt: 2, abs: 1 },
+  'Veslovanie s veľkou činkou v predklone': { mid_back: 3, lats: 3, lower_back: 2, biceps: 2, rear_delt: 2 },
+  'Tlak s veľkou činkou nad hlavu': { front_delt: 3, side_delt: 2, triceps: 2, abs: 2, traps: 1 },
+  'Bicepsový zdvih na kladke': { biceps: 3, forearms: 2 },
+  'Bulharský drep s jednoručkami': { quads: 3, glutes: 3, hamstrings: 1, abs: 1 },
+  'Hip thrust s veľkou činkou': { glutes: 3, hamstrings: 2, quads: 1 },
+  'Face pull na kladke': { rear_delt: 3, mid_back: 2, traps: 2, side_delt: 1 },
+}
+for (const e of EXERCISES) e.m = LOAD[e.n] || {}
+
 export const byName = Object.fromEntries(EXERCISES.map(e => [e.n, e]))
 
 // Variácie na tie isté svaly (obojsmerné). Pri 🔀 sa vyberie tá, ktorú si najdlhšie nerobil.
