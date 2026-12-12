@@ -74,12 +74,22 @@ Adriánek, Martínek, Patrik
 - Bulharský drep s jednoručkami
 - Hip thrust s veľkou činkou
 - Face pull na kladke
+- Mŕtvy ťah
+- Výpony na lýtka s jednoručkami
+- Výpony na leg presse
+- Predpažovanie s jednoručkami
+- Pullover s jednoručkou
+- Kliky na lavici
+- Zhyby podhmatom
+- Skracovačky
+- Zdvíhanie nôh v ľahu
+- Rozpažovanie na kladke
 
 Podľa náradia (v appke majú návody pre začiatočníkov):
-**Jednoručky:** Tlaky s jednoručkami nad hlavu, Upažovanie s jednoručkami, Krčenie ramien s jednoručkami, Tlaky s jednoručkami na šikmej lavici, Tlaky s jednoručkami na rovnej lavici, Bicepsový zdvih s jednoručkami, Kladivové zdvihy s jednoručkami, Veslovanie s jednoručkou v predklone, Goblet drep s jednoručkou, Výpady s jednoručkami, Rumunský mŕtvy ťah s jednoručkami, Francúzsky tlak s jednoručkou, Bulharský drep s jednoručkami
-**Činka:** Drep s veľkou činkou v klietke, Bench press, Rumunský mŕtvy ťah s veľkou činkou, Bicepsový zdvih s EZ tyčou, Veslovanie s veľkou činkou v predklone, Tlak s veľkou činkou nad hlavu, Hip thrust s veľkou činkou
-**Stroje a kladky:** Tricepsové sťahovanie na kladke, Sťahovanie hornej kladky na hrudník, Veslovanie na dolnej kladke, Leg press, Hack drep, Predkopávanie na stroji, Zakopávanie na stroji, Bicepsový zdvih na kladke, Face pull na kladke
-**Vlastná váha:** Plank, Hyperextenzie, Zhyby, Airbike intervaly, Kliky
+**Jednoručky:** Tlaky s jednoručkami nad hlavu, Upažovanie s jednoručkami, Krčenie ramien s jednoručkami, Tlaky s jednoručkami na šikmej lavici, Tlaky s jednoručkami na rovnej lavici, Bicepsový zdvih s jednoručkami, Kladivové zdvihy s jednoručkami, Veslovanie s jednoručkou v predklone, Goblet drep s jednoručkou, Výpady s jednoručkami, Rumunský mŕtvy ťah s jednoručkami, Francúzsky tlak s jednoručkou, Bulharský drep s jednoručkami, Výpony na lýtka s jednoručkami, Predpažovanie s jednoručkami, Pullover s jednoručkou
+**Činka:** Drep s veľkou činkou v klietke, Bench press, Rumunský mŕtvy ťah s veľkou činkou, Bicepsový zdvih s EZ tyčou, Veslovanie s veľkou činkou v predklone, Tlak s veľkou činkou nad hlavu, Hip thrust s veľkou činkou, Mŕtvy ťah
+**Stroje a kladky:** Tricepsové sťahovanie na kladke, Sťahovanie hornej kladky na hrudník, Veslovanie na dolnej kladke, Leg press, Hack drep, Predkopávanie na stroji, Zakopávanie na stroji, Bicepsový zdvih na kladke, Face pull na kladke, Výpony na leg presse, Rozpažovanie na kladke
+**Vlastná váha:** Plank, Hyperextenzie, Zhyby, Airbike intervaly, Kliky, Kliky na lavici, Zhyby podhmatom, Skracovačky, Zdvíhanie nôh v ľahu
 
 Nepoužívaj staré názvy: „Tricepsové stláčanie na kladke“ → „Tricepsové sťahovanie na kladke“, „Hyperextenzie na rímskej lavici“ → „Hyperextenzie“.
 Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „nový cvik“. Ak má používateľ v chate novší

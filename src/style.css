@@ -332,3 +332,49 @@ h1,h2,h3{text-wrap:balance}
 .ctip{position:fixed;z-index:40;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;line-height:1.35;border-radius:10px;padding:8px 12px;pointer-events:none;box-shadow:0 4px 16px rgb(0 0 0/.2)}
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- v1.14: objemová postava so zvýraznenými svalmi (štýl ako fitness appky) ---- */
+:root{--body:#b9bfcf;--body-far:#d6dae5;--body-head:#a9b0c2;--eq:#2b2f3d;--eq-ring:#454b5e;--eq-hub:#c9ccd6;--eq-soft:#dfe3ee;--eq-line:#cdd2df;--mus3:#f2482a;--mus2:#f39a86}
+@media (prefers-color-scheme:dark){:root{--body:#5d6582;--body-far:#3d4460;--body-head:#6c7594;--eq:#c9cede;--eq-ring:#9aa1b8;--eq-hub:#2a2f47;--eq-soft:#262b44;--eq-line:#343a58;--mus3:#ff6a4d;--mus2:#b5584a}}
+.fb{fill:var(--body);stroke:var(--card);stroke-width:.6;stroke-linejoin:round}
+.fb.far{fill:var(--body-far)}
+.fb.hd{fill:var(--body-head)}
+.fb.h2{fill:var(--mus2)}
+.fb.h3{fill:var(--mus3)}
+.fb.far.h2{fill:color-mix(in srgb,var(--mus2) 70%,var(--body-far))}
+.fb.far.h3{fill:color-mix(in srgb,var(--mus3) 70%,var(--body-far))}
+.fg-tool{fill:var(--eq)}
+.fg-ring{fill:var(--eq-ring)}
+.fg-hole{fill:var(--eq-hub)}
+.fg-prop{fill:var(--eq-soft)}
+.fg-prop-l{stroke:var(--eq-line);stroke-width:3;stroke-linecap:round}
+.fg-floor{stroke:var(--eq-line);stroke-width:2}
+.fg-cable{stroke:var(--eq);stroke-width:1.2}
+
+/* ---- v1.14: knižnica, záložky detailu, história ---- */
+.lsearch{width:100%;border-radius:999px!important;padding-inline:18px!important;min-height:48px}
+.chips.sub{background:var(--bg);border-radius:16px;padding:8px;margin-top:2px}
+.chip.sm{min-height:40px;font-size:14px;padding:6px 12px}
+.chip .cnt{margin-left:6px;font-size:12px;font-weight:700;color:var(--mute)}
+.chip.on .cnt{color:inherit;opacity:.7}
+.lcount{margin:0;font-size:13px;font-weight:600;color:var(--mute)}
+.lcard,.vcard{transition:transform .12s ease}
+.lcard:active,.vcard:active{transform:scale(.97)}
+.lfig{display:block;background:var(--card);border-radius:12px;overflow:hidden}
+.lcard{background:var(--bg);padding:8px;gap:6px}
+.vcard{background:var(--bg)}
+#gBody .gtabs{position:sticky;top:-18px;z-index:2;background:var(--bg);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--line);margin:0 -2px}
+#gBody .gtabs button{min-height:44px;border:0;border-radius:999px;background:none;font-weight:700;font-size:15px;color:var(--mute);cursor:pointer}
+#gBody .gtabs button.on{background:var(--ink);color:var(--bg)}
+.gpane{display:grid;gap:14px}
+.hstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hstats div{background:var(--card);border-radius:16px;padding:12px;display:grid;gap:2px}
+.hstats b{font:800 22px/1.1 Archivo,Inter,sans-serif;font-variant-numeric:tabular-nums}
+.hstats span{font-size:12px;color:var(--mute)}
+.hchart{width:100%;height:auto;display:block}
+.hchart text{font-size:10px;fill:var(--mute)}
+.hlist{list-style:none;margin:0;padding:0;display:grid}
+.hlist li{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
+.hlist li:last-child{border-bottom:0}
+.empty-st{text-align:center;padding:22px 16px}
+@media(max-width:700px){#gBody .gtabs{top:-1px}}

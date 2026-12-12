@@ -356,22 +356,37 @@ function todayCard() {
   el.innerHTML = `<div class="todayc">${h}</div>`
 }
 /* knižnica cvikov a návody */
-let libCat = 'Všetko náradie', libMus = 'Všetky svaly'
+let libCat = 'Všetko náradie', libMus = 'Všetky svaly', libSub = '', libQ = ''
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { return false } }
+// ktoré cviky spĺňajú filtre: podkategória = sval aspoň pomocný (≥ 2), skupina = hlavný sval (3), text v názve/svaloch
+function libList() {
+  const q = fold(libQ)
+  return EXERCISES.filter(e =>
+    (libCat === 'Všetko náradie' || e.cat === libCat) &&
+    (libSub ? (e.m[libSub] || 0) >= 2 : libMus === 'Všetky svaly' || GROUPS[libMus].some(k => (e.m[k] || 0) >= 3)) &&
+    (!q || fold(e.n + ' ' + e.muscles + ' ' + muscleList(e.m).map(([k]) => MUSCLES[k]).join(' ')).includes(q)))
+    .sort((a, b) => libSub ? (b.m[libSub] || 0) - (a.m[libSub] || 0) : 0)
+}
 function renderLib() {
   const dl = list => '<dl>' + list.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') + '</dl>'
   $('#lBasics').innerHTML = dl(BASICS); $('#lRest').innerHTML = dl(REST); $('#lFood').innerHTML = dl(FOOD)
   $('#lMus').innerHTML = ['Všetky svaly', ...Object.keys(GROUPS)].map(c => `<button type="button" class="chip${libMus === c ? ' on' : ''}" data-lmus="${esc(c)}">${esc(c)}</button>`).join('')
+  const subs = libMus !== 'Všetky svaly' && GROUPS[libMus].length > 1 ? GROUPS[libMus] : []
+  $('#lSub').hidden = !subs.length
+  $('#lSub').innerHTML = subs.length ? [['', 'Všetko']].concat(subs.map(k => [k, MUSCLES[k]])).map(([k, l]) =>
+    `<button type="button" class="chip sm${libSub === k ? ' on' : ''}" data-lsub="${k}">${esc(l)}${k ? `<span class="cnt">${EXERCISES.filter(e => (e.m[k] || 0) >= 2).length}</span>` : ''}</button>`).join('') : ''
   $('#lCats').innerHTML = ['Všetko náradie', ...CATS].map(c => `<button type="button" class="chip${libCat === c ? ' on' : ''}" data-lcat="${esc(c)}">${esc(c)}</button>`).join('')
-  const hitsGroup = e => libMus === 'Všetky svaly' || GROUPS[libMus].some(k => (e.m[k] || 0) >= 3)
-  const list = EXERCISES.filter(e => (libCat === 'Všetko náradie' || e.cat === libCat) && hitsGroup(e))
+  const list = libList()
+  $('#lCount').textContent = `${list.length} ${pl(list.length, 'cvik', 'cviky', 'cvikov')}`
   $('#lGrid').innerHTML = list.length ? list.map(e => {
     const prim = muscleList(e.m).filter(([, v]) => v === 3).map(([k]) => MUSCLES[k])
-    return `<button type="button" class="lcard" data-guide="${esc(e.n)}">${figureSVG(e, 'end')}<b>${esc(e.n)}</b><span class="lm">${prim.map(p => `<i>${esc(p)}</i>`).join('')}</span></button>`
-  }).join('') : '<p class="note">Žiadny cvik pre túto kombináciu – skús iný filter.</p>'
+    return `<button type="button" class="lcard" data-guide="${esc(e.n)}"><span class="lfig">${figureSVG(e, 'end')}</span><b>${esc(e.n)}</b><span class="lm">${prim.map(p => `<i>${esc(p)}</i>`).join('')}</span></button>`
+  }).join('') : '<p class="note">Žiadny cvik pre túto kombináciu. Skús iný sval alebo náradie.</p>'
 }
 $('#lCats').onclick = e => { const b = e.target.closest('[data-lcat]'); if (b) { libCat = b.dataset.lcat; renderLib() } }
-$('#lMus').onclick = e => { const b = e.target.closest('[data-lmus]'); if (b) { libMus = b.dataset.lmus; renderLib() } }
+$('#lMus').onclick = e => { const b = e.target.closest('[data-lmus]'); if (b) { libMus = b.dataset.lmus; libSub = ''; renderLib() } }
+$('#lSub').onclick = e => { const b = e.target.closest('[data-lsub]'); if (b) { libSub = b.dataset.lsub; renderLib() } }
+$('#lQ').oninput = e => { libQ = e.target.value; renderLib() }
 function lastKgFor(n) {
   const me = ai.getMe(), who = me ? [me] : names()
   const x = [...W].filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1)
@@ -389,23 +404,59 @@ function openGuide(n) {
   $('#gBody').innerHTML = `
     <div class="ghead"><h2>${esc(g.n)}</h2>
       <div class="gmeta"><span>${esc(g.cat)}</span>${prim.length ? `<span class="hot">${esc(prim.join(', '))}</span>` : ''}</div></div>
+    <div class="gtabs" role="tablist">${[['sum', 'Prehľad'], ['how', 'Návod'], ['hist', 'História']].map(([k, l], i) =>
+      `<button type="button" role="tab" data-gtab="${k}" aria-selected="${i === 0}" class="${i === 0 ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="gpane" data-pane="sum">
     ${fig}
     <section class="gcard"><h3>Čo precvičíš a ako veľmi</h3>
       <div class="gmus">${bodyMapSVG(g.m)}
         <ul class="mload">${ml.map(([k, v]) => `<li><span>${esc(MUSCLES[k])}</span><span class="dots" aria-label="${LEVEL[v]}">${dots(v)}</span><em>${LEVEL[v]}</em></li>`).join('')}</ul></div>
       <div class="mleg"><span><i class="l3"></i>hlavný</span><span><i class="l2"></i>pomocný</span><span><i class="l1"></i>stabilizácia</span></div>
     </section>
+    ${vs.length ? `<section><h3>Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 8px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p>
+      <div class="vgrid">${vs.map(v => { const x = byName[v]; return `<button type="button" class="vcard" data-guide="${esc(v)}"><span class="lfig">${figureSVG(x, 'end')}</span><b>${esc(v)}</b><span>${esc(muscleList(x.m).filter(([, l]) => l === 3).map(([k]) => MUSCLES[k]).join(', '))}</span></button>` }).join('')}</div></section>` : ''}
+    </div>
+    <div class="gpane" data-pane="how" hidden>
     <section class="gcard"><h3>Náradie</h3><p>${esc(g.eq)}</p></section>
     <section class="gcard"><h3>Ako na to</h3><ol class="steps">${g.how.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol></section>
     <section class="gcard warn"><h3>Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>
     <section class="gcard tip"><h3>Tip pre začiatočníka</h3><p>${esc(g.tip)}</p>
       <p><b>Opakovania 8–10.</b> Keď dáš všetky série po 10, pridaj ${nf(KG_STEP)} kg a začni od 8.</p>
       ${sg ? `<p class="mine"><b>Pre teba:</b> ${esc(sugText(sg))}</p>` : last ? `<p class="mine"><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})</p>` : ''}</section>
-    ${vs.length ? `<section><h3>Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 8px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p>
-      <div class="vgrid">${vs.map(v => { const x = byName[v]; return `<button type="button" class="vcard" data-guide="${esc(v)}">${figureSVG(x, 'end')}<b>${esc(v)}</b><span>${esc(muscleList(x.m).filter(([, l]) => l === 3).map(([k]) => MUSCLES[k]).join(', '))}</span></button>` }).join('')}</div></section>` : ''}
+    </div>
+    <div class="gpane" data-pane="hist" hidden>${historyPane(n)}</div>
     <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button>${canWrite ? `<button type="button" class="btn" data-gadd="${esc(g.n)}">+ Zapísať do tréningu</button>` : ''}</div>`
   $('#gBody').querySelector('[data-close]').onclick = close
+  $('#gBody').querySelector('.gtabs').onclick = e => {
+    const b = e.target.closest('[data-gtab]'); if (!b) return
+    $('#gBody').querySelectorAll('[data-gtab]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on) })
+    $('#gBody').querySelectorAll('.gpane').forEach(p => { p.hidden = p.dataset.pane !== b.dataset.gtab })
+  }
   open('#ovG'); $('#gBody').scrollTop = 0
+}
+// História cviku pre teba (alebo vybranú osobu): najlepšia váha, odhad 1 opakovania (Epley), priebeh a zoznam
+function historyPane(n) {
+  const who = advWho(), label = who.length === 1 ? who[0] : 'vás'
+  const rows = sortDesc(ofWho(who)).flatMap(w => (w.exercises || []).filter(e => exName(e.n) === n).map(e => ({ date: w.date, s: parseInt(e.s) || 0, r: parseInt(e.r) || 0, kg: numv(e.kg) })))
+  if (!rows.length) return `<section class="gcard empty-st"><h3>Zatiaľ bez záznamu</h3><p>Keď si tento cvik zapíšeš, uvidíš tu ${esc(label === 'vás' ? 'vaše' : 'svoje')} série, najlepšiu váhu a priebeh.</p></section>`
+  const e1 = x => x.kg && x.r ? x.kg * (1 + Math.min(x.r, 12) / 30) : 0
+  const best = Math.max(...rows.map(x => x.kg)), best1 = Math.max(...rows.map(e1))
+  const pts = rows.filter(x => x.kg).slice().reverse()
+  let chart = ''
+  if (pts.length > 1) {
+    let lo = Math.min(...pts.map(p => p.kg)), hi = Math.max(...pts.map(p => p.kg))
+    if (hi === lo) { lo -= 5; hi += 5 }   // rovnaká váha → čiara v strede
+    const W0 = 300, H0 = 90, span = hi - lo
+    const X = i => 8 + i * (W0 - 16) / (pts.length - 1), Yv = v => H0 - 12 - (v - lo) / span * (H0 - 28)
+    const line = pts.map((p, i) => `${X(i).toFixed(1)},${Yv(p.kg).toFixed(1)}`).join(' ')
+    chart = `<svg class="hchart" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="Priebeh váhy"><polyline points="${line}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` +
+      pts.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Yv(p.kg).toFixed(1)}" r="4" fill="var(--blue)" stroke="var(--card)" stroke-width="2"/><circle class="hit" cx="${X(i).toFixed(1)}" cy="${Yv(p.kg).toFixed(1)}" r="12" data-tip="${nice(p.date)}: ${nf(p.kg)} kg × ${p.r || '?'}"/>`).join('') +
+      `<text x="8" y="${H0 - 1}">${nice(pts[0].date)}</text><text x="${W0 - 8}" y="${H0 - 1}" text-anchor="end">${nice(pts[pts.length - 1].date)}</text></svg>`
+  }
+  return `<div class="hstats"><div><b>${best ? nf(best) + ' kg' : '–'}</b><span>najvyššia váha</span></div><div><b>${best1 ? nf(best1, 0) + ' kg' : '–'}</b><span>odhad maxima (1 opak.)</span></div><div><b>${rows.length}</b><span>${pl(rows.length, 'záznam', 'záznamy', 'záznamov')}</span></div></div>
+    ${chart ? `<section class="gcard"><h3>Priebeh váhy</h3>${chart}</section>` : ''}
+    <section class="gcard"><h3>Posledné série${who.length === 1 ? ' · ' + esc(who[0]) : ''}</h3><ul class="hlist">${rows.slice(0, 12).map(x =>
+      `<li><span>${nice(x.date)}</span><b>${x.s || '?'} × ${x.r || '?'}${x.kg ? ` · ${nf(x.kg)} kg` : ''}</b></li>`).join('')}</ul></section>`
 }
 document.body.addEventListener('click', e => {
   const b = e.target.closest('[data-guide],[data-gadd]'); if (!b) return

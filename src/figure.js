@@ -38,16 +38,77 @@ function solveFront(q) {
   J.elL = [2 * cx - J.elR[0], J.elR[1]]; J.wrL = [2 * cx - J.wrR[0], J.wrR[1]]
   return J
 }
-const SIDE = [['far', 'hip', 'kn2'], ['far', 'kn2', 'an2'], ['far', 'an2', 'toe2'], ['far', 'sh', 'el2'], ['far', 'el2', 'wr2'],
-  ['near', 'hip', 'sh'], ['near', 'sh', 'nk'], ['near', 'hip', 'kn'], ['near', 'kn', 'an'], ['near', 'an', 'toe'], ['near', 'sh', 'el'], ['near', 'el', 'wr']]
-const FRONT = [['near', 'shL', 'shR'], ['near', 'nk', 'pel'], ['near', 'hipL', 'hipR'], ['near', 'hipR', 'knR'], ['near', 'knR', 'anR'], ['near', 'anR', 'toeR'],
-  ['near', 'hipL', 'knL'], ['near', 'knL', 'anL'], ['near', 'anL', 'toeL'], ['near', 'shR', 'elR'], ['near', 'elR', 'wrR'], ['near', 'shL', 'elL'], ['near', 'elL', 'wrL']]
+// ---- Objemová postava: končatiny ako zúžené tvary, každá rozdelená na prednú/zadnú polovicu,
+// aby sa dal zvýrazniť konkrétny sval (hrudník vs. chrbát, kvadriceps vs. hamstringy, biceps vs. triceps).
+const WID = { thigh: [18, 12], shin: [12, 8], uarm: [11.5, 9], farm: [9, 6.5], torso: [21, 26], neck: [8, 8], foot: [7, 5] }
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], addv = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k]
+const unit = v => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l] }
+const rot90 = (v, s) => s > 0 ? [-v[1], v[0]] : [v[1], -v[0]]
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+/** polovica zúženého segmentu a→b; side +1 = predná strana (normála n), -1 = zadná; t0..t1 = úsek dĺžky */
+function half(a, b, wa, wb, n, side, t0 = 0, t1 = 1) {
+  const p0 = lerp(a, b, t0), p1 = lerp(a, b, t1), w0 = wa + (wb - wa) * t0, w1 = wa + (wb - wa) * t1
+  return [p0, addv(p0, mul(n, side * w0 / 2)), addv(p1, mul(n, side * w1 / 2)), p1]
+}
+// predná normála: trup smeruje hore → predok je o 90° v smere hodinových ručičiek; končatiny smerujú dole → proti
+const frontN = (a, b, isTorso, flip) => mul(rot90(unit(sub(b, a)), isTorso ? -1 : 1), flip ? -1 : 1)
+
+/** zoznam tvarov bočnej postavy pre jednu pózu (rovnaké poradie a počet bodov pre začiatok aj koniec) */
+function sideShapes(J, q) {
+  const fl = !!q.flip, out = []
+  const limb = (a, b, w, frontCls, backCls, layer) => {
+    const n = frontN(J[a], J[b], false, fl)
+    out.push([layer, frontCls, half(J[a], J[b], w[0], w[1], n, 1)], [layer, backCls, half(J[a], J[b], w[0], w[1], n, -1)])
+  }
+  const joint = (k, r, cls, layer) => out.push([layer, cls, null, J[k], r])
+  // vzdialená noha a ruka (bledšie)
+  limb('hip', 'kn2', WID.thigh, 'quads', 'hamstrings', 'far'); joint('kn2', 6, 'base', 'far')
+  limb('kn2', 'an2', WID.shin, 'base', 'calves', 'far'); limb('an2', 'toe2', WID.foot, 'base', 'base', 'far')
+  limb('sh', 'el2', WID.uarm, 'biceps', 'triceps', 'far'); joint('el2', 4.5, 'base', 'far')
+  limb('el2', 'wr2', WID.farm, 'forearms', 'forearms', 'far'); joint('wr2', 3.6, 'base', 'far')
+  // trup: horná/dolná × predná/zadná štvrtina
+  const tn = frontN(J.hip, J.sh, true, fl), [h0, h1] = WID.torso
+  out.push(['near', 'abs', half(J.hip, J.sh, h0, h1, tn, 1, 0, 0.5)], ['near', 'chest', half(J.hip, J.sh, h0, h1, tn, 1, 0.5, 1)],
+    ['near', 'lowback', half(J.hip, J.sh, h0, h1, tn, -1, 0, 0.5)], ['near', 'upback', half(J.hip, J.sh, h0, h1, tn, -1, 0.5, 1)])
+  out.push(['near', 'glutes', null, addv(J.hip, mul(tn, -6)), 10])
+  limb('sh', 'nk', WID.neck, 'base', 'traps', 'near')
+  // blízka noha
+  limb('hip', 'kn', WID.thigh, 'quads', 'hamstrings', 'near'); joint('kn', 6, 'base', 'near')
+  limb('kn', 'an', WID.shin, 'base', 'calves', 'near'); limb('an', 'toe', WID.foot, 'base', 'base', 'near')
+  out.push(['near', 'head', null, J.hd, L.head])
+  // blízka ruka (navrchu) + plece
+  limb('sh', 'el', WID.uarm, 'biceps', 'triceps', 'near'); joint('el', 4.5, 'base', 'near')
+  limb('el', 'wr', WID.farm, 'forearms', 'forearms', 'near'); joint('wr', 3.6, 'base', 'near')
+  out.push(['near', 'delts', null, J.sh, 8])
+  return out
+}
+function frontShapes(J) {
+  const out = [], n = [1, 0]
+  const lim = (a, b, w, cls) => { const nn = rot90(unit(sub(J[b], J[a])), 1); out.push(['near', cls, half(J[a], J[b], w[0], w[1], nn, 1)], ['near', cls, half(J[a], J[b], w[0], w[1], nn, -1)]) }
+  lim('hipR', 'knR', WID.thigh, 'quads'); lim('knR', 'anR', WID.shin, 'base'); lim('hipL', 'knL', WID.thigh, 'quads'); lim('knL', 'anL', WID.shin, 'base')
+  const sL = J.shL, sR = J.shR, hL = addv(J.hipL, [-4, 0]), hR = addv(J.hipR, [4, 0]), mL = lerp(hL, sL, 0.5), mR = lerp(hR, sR, 0.5)
+  out.push(['near', 'abs', [hL, hR, mR, mL]], ['near', 'chest', [mL, mR, sR, sL]])
+  out.push(['near', 'traps', [J.nk, addv(J.nk, [0, 5]), addv(sR, [-4, 1]), addv(sL, [4, 1])]])
+  out.push(['near', 'head', null, J.hd, L.head])
+  lim('shR', 'elR', WID.uarm, 'biceps'); lim('elR', 'wrR', WID.farm, 'forearms'); lim('shL', 'elL', WID.uarm, 'biceps'); lim('elL', 'wrL', WID.farm, 'forearms')
+  out.push(['near', 'delts', null, sR, 6.2], ['near', 'delts', null, sL, 6.2], ['near', 'base', null, J.wrR, 3.2], ['near', 'base', null, J.wrL, 3.2])
+  void n
+  return out
+}
+// oblasť tela → záťaž z cviku (kľúče muscles.js); na postave zvýrazňujeme len hlavné a pomocné (≥ 2)
+const REGION = {
+  chest: ['chest'], abs: ['abs'], upback: ['lats', 'mid_back', 'traps', 'rear_delt'], lowback: ['lower_back'],
+  glutes: ['glutes'], traps: ['traps'], quads: ['quads'], hamstrings: ['hamstrings'], calves: ['calves'],
+  biceps: ['biceps'], triceps: ['triceps'], forearms: ['forearms'], delts: ['front_delt', 'side_delt', 'rear_delt'],
+}
+const levelOf = (m, region) => Math.max(0, ...(REGION[region] || []).map(k => (m && m[k]) || 0))
+const ptsStr = pts => pts.map(p => `${f1(p[0])},${f1(Y(p[1]))}`).join(' ')
 
 const TOOLS = {
   db: '<rect x="-8" y="-1.5" width="16" height="3" rx="1"/><rect x="-11" y="-5.5" width="5" height="11" rx="1.5"/><rect x="6" y="-5.5" width="5" height="11" rx="1.5"/>',
   dbv: '<g transform="rotate(90)"><rect x="-8" y="-1.5" width="16" height="3" rx="1"/><rect x="-11" y="-5.5" width="5" height="11" rx="1.5"/><rect x="6" y="-5.5" width="5" height="11" rx="1.5"/></g>',
-  bb: '<circle r="10"/><circle r="2.5" class="fg-hole"/>',
-  ez: '<circle r="7.5"/><circle r="2" class="fg-hole"/>',
+  bb: '<circle r="11"/><circle r="7.5" class="fg-ring"/><circle r="2.6" class="fg-hole"/>',
+  ez: '<circle r="8"/><circle r="5" class="fg-ring"/><circle r="2" class="fg-hole"/>',
   handle: '<rect x="-8" y="-2" width="16" height="4" rx="2"/>',
   pad: '<circle r="5.5"/>',
   sled: '<rect x="-2.5" y="-17" width="5" height="34" rx="2" transform="rotate(-38)"/>',
@@ -79,11 +140,15 @@ export function figureSVG(ex, mode = 'anim') {
     const [ax, ay] = ex.cable, [x1, y1] = c(S, front ? 'wrR' : 'wr'), [x2, y2] = c(E, front ? 'wrR' : 'wr')
     s += `<circle class="fg-prop" cx="${ax}" cy="${Y(ay)}" r="4"/><line class="fg-cable" x1="${ax}" y1="${Y(ay)}" x2="${x1}" y2="${y1}">${anim('x2', x1, x2)}${anim('y2', y1, y2)}</line>`
   }
-  for (const [cls, a, b] of (front ? FRONT : SIDE)) {
-    const [x1, y1] = c(S, a), [x2, y2] = c(S, b), [X1, Y1] = c(E, a), [X2, Y2] = c(E, b)
-    s += `<line class="fg-${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${anim('x1', x1, X1)}${anim('y1', y1, Y1)}${anim('x2', x2, X2)}${anim('y2', y2, Y2)}</line>`
-  }
-  { const [x, y] = c(S, 'hd'), [X, Yy] = c(E, 'hd'); s += `<circle class="fg-head" cx="${x}" cy="${y}" r="${L.head}">${anim('cx', x, X)}${anim('cy', y, Yy)}</circle>` }
+  const qS = mode === 'end' ? ex.end : ex.start, qE = mode === 'anim' ? ex.end : qS
+  const shS = front ? frontShapes(S) : sideShapes(S, qS), shE = front ? frontShapes(E) : sideShapes(E, qE)
+  shS.forEach(([layer, region, pts, ctr, r], i) => {
+    const lv = region === 'base' || region === 'head' ? 0 : levelOf(ex.m, region)
+    const cls = `fb ${layer}${region === 'head' ? ' hd' : ''}${lv >= 3 ? ' h3' : lv === 2 ? ' h2' : ''}`
+    const e = shE[i]
+    if (pts) { const a = ptsStr(pts), b = ptsStr(e[2]); s += `<polygon class="${cls}" points="${a}">${anim('points', a, b)}</polygon>` }
+    else { const [x, y] = [f1(ctr[0]), f1(Y(ctr[1]))], [X, Yy] = [f1(e[3][0]), f1(Y(e[3][1]))]; s += `<circle class="${cls}" cx="${x}" cy="${y}" r="${r}">${anim('cx', x, X)}${anim('cy', y, Yy)}</circle>` }
+  })
   if (ex.tool) {
     const at = ex.toolAt || (front ? ['wrR', 'wrL'] : ['wr'])
     for (const j of at) {

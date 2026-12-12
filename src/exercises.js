@@ -177,8 +177,8 @@ export const EXERCISES = [
   },
   {
     n: 'Veslovanie s jednoručkou v predklone', cat: 'Jednoručky', muscles: 'chrbát (široký sval), biceps', eq: 'jednoručka, rovná lavica',
-    start: { anchor: ['hip', 100, 72], torso: 170, thigh: -80, shin: -100, thigh2: -90, shin2: 0, foot2: -90, uarm: -90, farm: -90, uarm2: -90, farm2: -90 },
-    end: { anchor: ['hip', 100, 72], torso: 170, thigh: -80, shin: -100, thigh2: -90, shin2: 0, foot2: -90, uarm: 40, farm: -110, uarm2: -90, farm2: -90 },
+    start: { flip: true, anchor: ['hip', 100, 72], torso: 170, thigh: -80, shin: -100, thigh2: -90, shin2: 0, foot2: -90, uarm: -90, farm: -90, uarm2: -90, farm2: -90 },
+    end: { flip: true, anchor: ['hip', 100, 72], torso: 170, thigh: -80, shin: -100, thigh2: -90, shin2: 0, foot2: -90, uarm: 40, farm: -110, uarm2: -90, farm2: -90 },
     tool: 'db', props: [['rect', 40, 27, 100, 6], ['line', 48, 0, 48, 27], ['line', 132, 0, 132, 27]],
     how: [
       'Jedno koleno a tú istú ruku opri o lavicu, druhá noha stojí na zemi. Chrbát rovno ako stôl.',
@@ -498,6 +498,142 @@ export const EXERCISES = [
     mistakes: ['Príliš ťažká váha a zakláňanie.', 'Lakte padajú dole.'],
     tip: 'Ľahko a pomaly, 10–20 kg. Skvelé pre zdravé plecia popri tlakoch.',
   },
+
+  // ---------- v1.14: ďalšie cviky ----------
+  {
+    n: 'Mŕtvy ťah', cat: 'Činka', muscles: 'zadok, zadné stehná, celý chrbát', eq: 'olympijská tyč, kotúče',
+    start: { anchor: ['an', 100, 0], torso: 35, thigh: -10, shin: -110, uarm: -90, farm: -90 },
+    end: { anchor: ['an', 100, 0], ...STAND, shin: -88, uarm: -90, farm: -90 },
+    tool: 'bb', props: [],
+    how: [
+      'Postav sa k tyči tak, aby bola nad stredom chodidla. Chodidlá na šírku bokov.',
+      'Predkloň sa, chyť tyč tesne vedľa nôh, kolená pokrč, kým sa holene nedotknú tyče.',
+      'Rovný chrbát, nadýchni sa do brucha a spevni ho.',
+      'Zatlač nohami do zeme a vstaň – tyč ide tesne po nohách. Hore sa vzpriam, nezakláňaj.',
+      'Spusti tyč späť rovnakou cestou: najprv boky dozadu, potom kolená.',
+    ],
+    mistakes: ['Okrúhly chrbát.', 'Tyč ďaleko od nôh.', 'Trhnutie zo zeme namiesto plynulého ťahu.'],
+    tip: 'Najťažší cvik – nauč sa ho s 40–60 kg a pod dohľadom. Na rozbeh stačí 3× 5–8.',
+  },
+  {
+    n: 'Výpony na lýtka s jednoručkami', cat: 'Jednoručky', muscles: 'lýtka', eq: 'jednoručky, kotúč alebo schod',
+    start: { anchor: ['toe', 108, 0], ...STAND, foot: 0, uarm: -90, farm: -90 },
+    end: { anchor: ['toe', 108, 0], ...STAND, foot: -38, uarm: -90, farm: -90 },
+    tool: 'db', props: [['rect', 96, -1, 24, 3, 1]],
+    how: [
+      'Postav sa špičkami na kotúč alebo schod, päty voľne. Jednoručky pri bokoch.',
+      'Spusti päty čo najnižšie, kým necítiš ťah v lýtkach.',
+      'Vytlač sa na špičky čo najvyššie, hore na sekundu zastav.',
+      'Pomaly spusti dole.',
+    ],
+    mistakes: ['Pérovanie bez zastavenia.', 'Ohýbanie kolien.'],
+    tip: 'Lýtka znesú veľa opakovaní – 3× 10–15 s 10–20 kg v ruke.',
+  },
+  {
+    n: 'Výpony na leg presse', cat: 'Stroje a kladky', muscles: 'lýtka', eq: 'leg press stroj',
+    start: { anchor: ['hip', 60, 30], torso: 135, thigh: 42, shin: 38, foot: 128, uarm: -100, farm: -40 },
+    end: { anchor: ['hip', 60, 30], torso: 135, thigh: 42, shin: 38, foot: 95, uarm: -100, farm: -40 },
+    tool: 'sled', toolAt: ['toe'], props: [['rect', 42, 22, 36, 6], ['line', 55, 26, 25, 60], ['line', 95, 45, 180, 112], ['line', 40, 0, 40, 22], ['line', 75, 0, 75, 22]],
+    how: [
+      'Sadni si do leg pressu, špičky polož na spodný okraj platne, päty voľne.',
+      'Vytlač platňu, nohy takmer vystreté (kolená nezamykaj) a nechaj poistky zaistené.',
+      'Spusti špičky k sebe, kým necítiš ťah v lýtkach, potom tlač platňu špičkami čo najďalej.',
+    ],
+    mistakes: ['Pohyb v kolenách namiesto v členkoch.', 'Príliš rýchle opakovania.'],
+    tip: 'Pozor, aby špičky neskĺzli z platne. Začni s ľahkou váhou.',
+  },
+  {
+    n: 'Predpažovanie s jednoručkami', cat: 'Jednoručky', muscles: 'predné plecia', eq: 'jednoručky',
+    start: { anchor: ['an', 100, 0], ...STAND, uarm: -90, farm: -90 },
+    end: { anchor: ['an', 100, 0], ...STAND, uarm: -2, farm: 0 },
+    tool: 'db', props: [],
+    how: [
+      'Stoj vzpriamene, jednoručky pred stehnami, lakte mierne pokrčené.',
+      'Zdvihni ruky pred seba do výšky pliec.',
+      'Pomaly ich spusti dole – bez švihu.',
+    ],
+    mistakes: ['Zakláňanie a švihanie.', 'Zdvíhanie nad hlavu.'],
+    tip: 'Predné plecia pracujú aj pri tlakoch, tak stačí ľahko – 4–8 kg.',
+  },
+  {
+    n: 'Pullover s jednoručkou', cat: 'Jednoručky', muscles: 'široký sval chrbta, hrudník', eq: 'jednoručka, rovná lavica',
+    start: { anchor: ['hip', 118, 40], torso: 180, thigh: -10, shin: -95, uarm: -170, farm: -170 },
+    end: { anchor: ['hip', 118, 40], torso: 180, thigh: -10, shin: -95, uarm: 90, farm: 90 },
+    tool: 'dbv', props: [['rect', 55, 30, 82, 6], ['line', 62, 0, 62, 30], ['line', 130, 0, 130, 30]],
+    how: [
+      'Ľahni si na lavicu, jednu jednoručku drž oboma rukami nad hrudníkom.',
+      'S mierne pokrčenými lakťami ju pomaly spúšťaj oblúkom za hlavu, kým necítiš ťah v bokoch hrudníka.',
+      'Oblúkom ju vráť späť nad hrudník.',
+    ],
+    mistakes: ['Ohýbanie lakťov (z toho je triceps).', 'Prehnutie v krížoch.'],
+    tip: 'Začni s 8–12 kg a pomaly, ramená si potrebujú zvyknúť na rozsah.',
+  },
+  {
+    n: 'Kliky na lavici', cat: 'Vlastná váha', muscles: 'triceps, hrudník, predné plecia', eq: 'lavica',
+    start: { anchor: ['wr', 70, 34], torso: 92, thigh: 0, shin: -90, uarm: -100, farm: -100 },
+    end: { anchor: ['wr', 70, 34], torso: 92, thigh: 30, shin: -84, uarm: -170.6, farm: -55.3 },
+    props: [['rect', 22, 28, 56, 6], ['line', 28, 0, 28, 28], ['line', 72, 0, 72, 28]],
+    how: [
+      'Sadni si na okraj lavice, dlane polož vedľa bokov, prsty dopredu.',
+      'Zosuň sa z lavice, nohy pokrčené pred sebou, váha na rukách.',
+      'Pokrč lakte (smerujú dozadu) a spusti sa, kým nie sú ramená vodorovne.',
+      'Vytlač sa späť hore.',
+    ],
+    mistakes: ['Lakte do strán.', 'Spúšťanie príliš hlboko – tlačí to na plecia.'],
+    tip: 'Ľahšie s pokrčenými nohami, ťažšie s vystretými. Cieľ 3× 8–10.',
+  },
+  {
+    n: 'Zhyby podhmatom', cat: 'Vlastná váha', muscles: 'široký sval chrbta, biceps', eq: 'hrazda',
+    start: { anchor: ['wr', 100, 148], torso: 92, thigh: -100, shin: -170, uarm: 92, farm: 90 },
+    end: { anchor: ['wr', 100, 148], torso: 100, thigh: -100, shin: -170, uarm: -55, farm: 100 },
+    props: [['line', 55, 148, 145, 148], ['line', 58, 0, 58, 148], ['line', 142, 0, 142, 148]],
+    how: [
+      'Chyť hrazdu podhmatom (dlane k sebe) na šírku pliec a zaves sa.',
+      'Ťahaj sa hore, kým nemáš bradu nad hrazdou, lakte idú dole k bokom.',
+      'Pomaly sa spusti do visu.',
+    ],
+    mistakes: ['Hojdanie.', 'Polovičné opakovania.'],
+    tip: 'Podhmat zapája viac bicepsu, takže býva o trochu ľahší ako nadhmat.',
+  },
+  {
+    n: 'Skracovačky', cat: 'Vlastná váha', muscles: 'brucho', eq: 'podložka',
+    start: { anchor: ['hip', 110, 7], torso: 180, thigh: 50, shin: -60, uaR: -155, faR: 140 },
+    end: { anchor: ['hip', 110, 7], torso: 150, thigh: 50, shin: -60, uaR: -155, faR: 140 },
+    props: [['rect', 20, 0, 160, 2, 1]],
+    how: [
+      'Ľahni si na chrbát, kolená pokrč, chodidlá na zemi. Ruky prekríž na hrudi.',
+      'Stiahni brucho a zdvihni hlavu a lopatky od zeme – spodný chrbát ostáva na zemi.',
+      'Hore na chvíľu zastav a pomaly sa vráť.',
+    ],
+    mistakes: ['Ťahanie sa rukami za hlavu.', 'Zdvíhanie celého chrbta (to je sed-ľah).'],
+    tip: 'Pomaly a s výdychom hore. 3× 10–15.',
+  },
+  {
+    n: 'Zdvíhanie nôh v ľahu', cat: 'Vlastná váha', muscles: 'brucho (spodná časť)', eq: 'podložka',
+    start: { anchor: ['hip', 100, 7], torso: 180, thigh: 0, shin: 0, foot: 90, uarm: -5, farm: 0 },
+    end: { anchor: ['hip', 100, 7], torso: 180, thigh: 80, shin: 80, foot: 170, uarm: -5, farm: 0 },
+    props: [['rect', 20, 0, 160, 2, 1]],
+    how: [
+      'Ľahni si na chrbát, ruky pozdĺž tela, nohy vystreté.',
+      'Pritlač spodný chrbát k zemi a zdvihni vystreté nohy, kým nie sú kolmo hore.',
+      'Pomaly ich spúšťaj – tesne nad zem, kríže stále pritlačené.',
+    ],
+    mistakes: ['Prehnutie v krížoch pri spúšťaní.', 'Pád nôh na zem.'],
+    tip: 'Ak je to ťažké, pokrč kolená. 3× 8–10.',
+  },
+  {
+    n: 'Rozpažovanie na kladke', cat: 'Stroje a kladky', muscles: 'hrudník, predné plecia', eq: 'dve horné kladky (crossover)',
+    start: { view: 'front', uarm: 12, farm: 8 },
+    end: { view: 'front', uarm: -55, farm: -110 },
+    tool: 'handle', props: [['rect', 20, 0, 6, 150], ['rect', 174, 0, 6, 150]],
+    how: [
+      'Obe kladky nastav hore, chyť rukoväte a urob krok dopredu. Mierny predklon.',
+      'S mierne pokrčenými lakťami priveď ruky oblúkom pred hrudník.',
+      'Stlač hrudník, potom pomaly pusti ruky späť do strán.',
+    ],
+    mistakes: ['Ohýbanie lakťov (z toho je tlak).', 'Príliš ťažká váha a hojdanie.'],
+    tip: 'Ľahko, 5–10 kg na stranu – cieľ je cítiť hrudník.',
+  },
 ]
 
 // Záťaž svalov: 3 = hlavný, 2 = pomocný, 1 = stabilizácia (kľúče z muscles.js)
@@ -536,6 +672,16 @@ const LOAD = {
   'Bulharský drep s jednoručkami': { quads: 3, glutes: 3, hamstrings: 1, abs: 1 },
   'Hip thrust s veľkou činkou': { glutes: 3, hamstrings: 2, quads: 1 },
   'Face pull na kladke': { rear_delt: 3, mid_back: 2, traps: 2, side_delt: 1 },
+  'Mŕtvy ťah': { glutes: 3, hamstrings: 3, lower_back: 3, quads: 2, traps: 2, forearms: 2, lats: 1 },
+  'Výpony na lýtka s jednoručkami': { calves: 3, forearms: 1 },
+  'Výpony na leg presse': { calves: 3 },
+  'Predpažovanie s jednoručkami': { front_delt: 3, side_delt: 1, traps: 1 },
+  'Pullover s jednoručkou': { lats: 3, chest: 2, triceps: 1 },
+  'Kliky na lavici': { triceps: 3, chest: 2, front_delt: 2 },
+  'Zhyby podhmatom': { lats: 3, biceps: 3, mid_back: 2, forearms: 2 },
+  'Skracovačky': { abs: 3 },
+  'Zdvíhanie nôh v ľahu': { abs: 3 },
+  'Rozpažovanie na kladke': { chest: 3, front_delt: 2 },
 }
 for (const e of EXERCISES) e.m = LOAD[e.n] || {}
 
@@ -559,7 +705,14 @@ const VARIANTS = {
   'Predkopávanie na stroji': ['Výpady s jednoručkami', 'Bulharský drep s jednoručkami'],
   'Zakopávanie na stroji': ['Rumunský mŕtvy ťah s jednoručkami', 'Hip thrust s veľkou činkou'],
   'Tlaky s jednoručkami na šikmej lavici': ['Tlaky s jednoručkami na rovnej lavici', 'Bench press', 'Kliky'],
-  'Zhyby': ['Sťahovanie hornej kladky na hrudník'],
+  'Zhyby': ['Sťahovanie hornej kladky na hrudník', 'Zhyby podhmatom'],
+  'Plank': ['Skracovačky', 'Zdvíhanie nôh v ľahu'],
+  'Mŕtvy ťah': ['Rumunský mŕtvy ťah s veľkou činkou', 'Hip thrust s veľkou činkou'],
+  'Výpony na lýtka s jednoručkami': ['Výpony na leg presse'],
+  'Pullover s jednoručkou': ['Sťahovanie hornej kladky na hrudník'],
+  'Kliky na lavici': ['Tricepsové sťahovanie na kladke', 'Francúzsky tlak s jednoručkou'],
+  'Rozpažovanie na kladke': ['Bench press', 'Tlaky s jednoručkami na rovnej lavici'],
+  'Predpažovanie s jednoručkami': ['Tlaky s jednoručkami nad hlavu'],
 }
 const VAR_MAP = {}
 for (const [a, list] of Object.entries(VARIANTS)) for (const b of list) {
