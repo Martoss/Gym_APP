@@ -280,3 +280,55 @@ header .top .chips{display:none}
 @media(max-width:860px){.calbody{grid-template-columns:minmax(0,1fr)}.side{position:static}.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.day{min-height:62px;padding:4px}.pill{font-size:0;height:7px;padding:0}.pill.m{height:7px}.bar{grid-template-columns:96px minmax(0,1fr) 58px;font-size:14px}.frow>b{width:100%}.ex,.exh{grid-template-columns:minmax(0,1fr) 48px 48px 60px 32px}.tabs a{padding:10px 12px}.mtab{font-size:13px}}
 @media(prefers-reduced-motion:no-preference){.bar div{transition:width .4s ease}}
+
+/* ============================================================
+   Dizajnový prechod v1.13 (skilly: frontend-design, Material 3 Expressive – číselné hodnoty, dataviz)
+   - farby typov ako tokeny, overené validátorom dataviz (svetlý aj tmavý režim)
+   - dotykové plochy >= 48 px (tlačidlá) / 44 px (čipy), tlačidlá a čipy ako pilulky
+   - bez farebných pásikov na kartách, bez emoji v UI, viditeľný fokus, tabuľkové číslice
+   ============================================================ */
+:root{--t-sil:#3352ff;--t-kar:#ef3f4a;--t-beh:#f28c18;--t-hiit:#b436f0;--t-mob:#10a99b;--t-spo:#c0398f;--t-ine:#878da4;--r-card:20px;--r-sheet:28px}
+@media (prefers-color-scheme:dark){:root{--t-beh:#c99400}}
+
+/* ikony */
+.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pex small.sug .ic{width:14px;height:14px;vertical-align:-2px;margin-right:2px}
+
+/* tlačidlá a čipy */
+.btn{border-radius:999px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px}
+.btn.mic{min-height:56px}
+.chip{min-height:44px}
+.entry .act button{min-height:44px;padding:6px 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px}
+.entry .act button .ic{width:18px;height:18px}
+.entry .act button.del{border:1.5px solid color-mix(in srgb,var(--coral) 60%,transparent);margin-left:auto;padding:6px 14px}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.lvl{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:6px;background:color-mix(in srgb,currentColor 35%,transparent)}
+.lvl.on{background:currentColor}
+
+/* karty: tónom plochy, nie pásikom ani tieňom */
+.entry{border-left:0;border-radius:16px;padding:14px}
+.entry h3{display:flex;align-items:center;gap:8px}
+.tdot{width:12px;height:12px;border-radius:50%;flex:none}
+.pday{border-top:0}
+.tchip{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:13px;font-weight:600;color:var(--mute);background:var(--bg);border-radius:999px;padding:4px 12px}
+.tchip i{width:10px;height:10px;border-radius:50%}
+.panel{border-radius:var(--r-card)}
+.modal{border-radius:var(--r-sheet)}
+@media(max-width:700px){.modal{border-radius:var(--r-sheet) var(--r-sheet) 0 0}}
+h1,h2,h3{text-wrap:balance}
+
+/* spodné menu: aktívna položka s pilulkou za ikonou */
+.bnav a svg{box-sizing:content-box;padding:4px 18px;border-radius:999px;transition:background-color .15s}
+.bnav a.on{color:var(--ink);font-weight:700}
+.bnav a.on svg{background:color-mix(in srgb,var(--blue) 22%,transparent);color:var(--blue)}
+.bnav a,.bnav button{min-height:56px}
+
+/* čísla */
+.kpi b,.mtab,.bar em,.dur output,.ctip,svg text{font-variant-numeric:tabular-nums}
+
+/* grafy: popis hodnoty a zásahové plochy */
+.hit{fill:transparent;cursor:pointer}
+.fig svg [data-tip],.heat [data-tip]{cursor:pointer}
+.ctip{position:fixed;z-index:40;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;line-height:1.35;border-radius:10px;padding:8px 12px;pointer-events:none;box-shadow:0 4px 16px rgb(0 0 0/.2)}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

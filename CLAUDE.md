@@ -47,7 +47,10 @@ jednoručky 2,5–35 kg po 2,5 kg, hrazda, airbike (iné kardio nemajú).
    filtre v mriežke (nie horizontálny scroll – to používateľom vadilo), safe-area paddingy.
 
 ### Číselníky
-- Typ tréningu: Silový `#3352ff`, Kardio `#ef3f4a`, Beh `#f28c18`, HIIT / Kruhový `#b436f0`, Mobilita / Strečing `#10a99b`, Šport `#2ba84a`, Iné `#878da4`
+- Typ tréningu: Silový `#3352ff`, Kardio `#ef3f4a`, Beh `#f28c18` (tmavý režim `#c99400`), HIIT / Kruhový `#b436f0`, Mobilita / Strečing `#10a99b`, Šport `#c0398f`, Iné `#878da4`
+  – tokeny `--t-*` v `src/style.css`, overené validátorom farieb (dataviz); Šport bol zelený a splýval s Mobilitou.
+- UI pravidlá (v1.13): bez emoji v rozhraní (ikony SVG), tlačidlá a čipy ako pilulky, dotykové plochy ≥ 48/44 px,
+  karty bez farebných pásikov (typ = farebná bodka), grafy s popisom po ťuknutí (`data-tip`).
 - Intenzita: Ľahká, Stredná, Ťažká
 - Miery: weight (kg), waist, hips, chest, biceps, thigh (cm), fat (%)
 

@@ -25,10 +25,22 @@ import { bodyMapSVG, muscleList, MUSCLES, GROUPS, LEVEL } from './muscles.js'
 import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
 
 const NATIVE = Capacitor.isNativePlatform()
+// Ikony (SVG, farba podľa textu) – namiesto emoji v rozhraní
+const IC = {
+  "mic": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z\"/><path d=\"M19 11a7 7 0 0 1-14 0M12 18v3\"/></svg>",
+  "paste": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"8\" y=\"3\" width=\"8\" height=\"4\" rx=\"1\"/><path d=\"M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2\"/></svg>",
+  "copy": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg>",
+  "trash": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3\"/></svg>",
+  "refresh": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5\"/></svg>",
+  "shuffle": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5\"/></svg>",
+  "up": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 19V5M5 12l7-7 7 7\"/></svg>",
+  "stop": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"currentColor\" stroke=\"none\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\"/></svg>"
+}
 
 const $ = s => document.querySelector(s)
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-const TYPES = [['Silový', '#3352ff'], ['Kardio', '#ef3f4a'], ['Beh', '#f28c18'], ['HIIT / Kruhový', '#b436f0'], ['Mobilita / Strečing', '#10a99b'], ['Šport', '#2ba84a'], ['Iné', '#878da4']]
+// Farby typov sú CSS premenné (svetlý/tmavý režim), overené validátorom dataviz (style.css --t-*)
+const TYPES = [['Silový', 'var(--t-sil)'], ['Kardio', 'var(--t-kar)'], ['Beh', 'var(--t-beh)'], ['HIIT / Kruhový', 'var(--t-hiit)'], ['Mobilita / Strečing', 'var(--t-mob)'], ['Šport', 'var(--t-spo)'], ['Iné', 'var(--t-ine)']]
 const TC = Object.fromEntries(TYPES)
 const INT = ['Ľahká', 'Stredná', 'Ťažká']
 let PEOPLE = ['Adriánek', 'Martínek', 'Patrik']
@@ -88,6 +100,20 @@ $('#to').onchange = e => { st.per = 'c'; st.to = e.target.value; st.from = st.fr
 /* charts */
 const figs = new Set(); const ro = new ResizeObserver(es => es.forEach(x => x.target._draw && x.target._draw()))
 function fig(el, fn) { el._draw = fn; if (!figs.has(el)) { figs.add(el); ro.observe(el) } fn() }
+// Popis hodnoty v grafoch: ťuknutie (alebo prejdenie myšou) na prvok s data-tip
+const ctip = document.createElement('div'); ctip.className = 'ctip'; ctip.hidden = true; ctip.setAttribute('role', 'status'); document.body.append(ctip)
+function showTip(e) {
+  const t = e.target && e.target.closest && e.target.closest('[data-tip]')
+  if (!t) { ctip.hidden = true; return }
+  ctip.textContent = t.dataset.tip; ctip.hidden = false
+  const r = t.getBoundingClientRect(), cx = e.clientX ?? (r.left + r.width / 2)
+  const w = ctip.offsetWidth, h = ctip.offsetHeight
+  ctip.style.left = Math.max(8, Math.min(innerWidth - w - 8, cx - w / 2)) + 'px'
+  ctip.style.top = (r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8) + 'px'
+}
+document.addEventListener('pointerdown', showTip)
+document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') showTip(e) })
+addEventListener('scroll', () => { ctip.hidden = true }, { passive: true })
 function emptyFig(el, msg) { el.innerHTML = '<svg></svg><div class="empty">' + esc(msg) + '</div>' }
 
 function weekBars() {
@@ -104,8 +130,18 @@ function weekBars() {
     for (let v = 0; v <= max; v += max > 8 ? 2 : 1) { s += `<line x1="${L}" x2="${Wd - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>` }
     const every = Math.ceil(data.length / (Wd < 520 ? 4 : 9))
     data.forEach((d, i) => {
-      let acc = 0; const x = L + i * bw + bw * .15, w = Math.max(2, bw * .7)
-      TYPES.forEach(([t, c]) => { const n = d.c[t]; if (!n) return; s += `<rect x="${x}" y="${y(acc + n)}" width="${w}" height="${y(acc) - y(acc + n)}" fill="${c}" rx="${Math.min(4, w / 3)}"/>`; acc += n })
+      let acc = 0; const x = L + i * bw + bw * .15, w = Math.max(2, bw * .7), r = Math.min(4, w / 3)
+      const segs = TYPES.filter(([t]) => d.c[t])
+      segs.forEach(([t, c], si) => {
+        const n = d.c[t], y0 = y(acc), y1 = y(acc + n), top = si === segs.length - 1
+        // segmenty oddelené 2 px medzerou (farba plochy), zaoblený len vrch stĺpca
+        const h = Math.max(1, y0 - y1 - (top ? 0 : 2))
+        s += top
+          ? `<path style="fill:${c}" d="M${x},${y1 + h} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${y1 + h} Z"/>`
+          : `<rect style="fill:${c}" x="${x}" y="${y1 + 2}" width="${w}" height="${h}"/>`
+        acc += n
+      })
+      if (d.n) { const dd = pd(d.k), tip = `Týždeň od ${dd.getDate()}. ${MONs[dd.getMonth()]}: ${d.n} ${pl(d.n, 'tréning', 'tréningy', 'tréningov')}` + (segs.length > 1 ? ' (' + segs.map(([t]) => `${t} ${d.c[t]}`).join(', ') + ')' : ` (${segs[0][0]})`); s += `<rect class="hit" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" data-tip="${esc(tip)}"/>` }
       if (d.n && bw > 16) s += `<text class="v" x="${x + w / 2}" y="${y(d.n) - 5}" text-anchor="middle">${d.n}</text>`
       if (i % every === 0) { const dd = pd(d.k); s += `<text x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${dd.getDate()}. ${MONs[dd.getMonth()]}</text>` }
     })
@@ -125,7 +161,7 @@ function heat() {
     for (let j = 0; j < 7; j++) {
       const d = add(wk, j), k = iso(d); if (k < a || k > b) { continue } const m = mins[k] || 0
       const f = !m ? 'var(--card)' : m <= 30 ? 'color-mix(in srgb,var(--coral) 35%,transparent)' : m <= 60 ? 'color-mix(in srgb,var(--coral) 65%,transparent)' : 'var(--coral)'
-      s += `<rect x="${x}" y="${T + j * (cs + g)}" width="${cs}" height="${cs}" rx="4" fill="${f}" stroke="var(--line)" stroke-width="${m ? 0 : 1}"><title>${nice(k)}: ${m ? m + ' min' : 'bez tréningu'}</title></rect>`
+      s += `<rect x="${x}" y="${T + j * (cs + g)}" width="${cs}" height="${cs}" rx="4" style="fill:${f}" stroke="var(--line)" stroke-width="${m ? 0 : 1}" data-tip="${nice(k)}: ${m ? m + ' min' : 'bez tréningu'}"/>`
     }
   });
   [0, 2, 4].forEach(j => s += `<text x="0" y="${T + j * (cs + g) + cs - 3}">${DOW[j]}</text>`)
@@ -149,8 +185,12 @@ function lines(el, series, unit, empty) {
     const n = Wd < 520 ? 3 : 5; for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n, d = new Date(t); s += `<text x="${x(t)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n ? 'end' : 'middle'}">${d.getDate()}. ${MONs[d.getMonth()]}</text>` }
     series.forEach(se => {
       if (!se.p.length) return; const P = se.p.map(([d, v]) => [x(pd(d).getTime()), y(v)])
-      s += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${se.c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`
-      P.forEach(p => s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${se.c}" stroke="var(--card)" stroke-width="2"/>`)
+      s += `<polyline points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="${se.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+      P.forEach((p, i) => {
+        const [d, v] = se.p[i]
+        s += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${se.c}" stroke="var(--card)" stroke-width="2"/>` +
+          `<circle class="hit" cx="${p[0]}" cy="${p[1]}" r="14" data-tip="${esc(se.n)} · ${nice(d)}: ${nf(v)} ${esc(unit)}"/>`
+      })
       const l = P[P.length - 1]; s += `<text class="v" x="${l[0] + 8}" y="${l[1] + 4}">${nf(se.p[se.p.length - 1][1])} ${esc(unit)}</text>`
     })
     el.innerHTML = `<svg>${s}</svg>`
@@ -204,7 +244,7 @@ function calendar() {
     const d = add(start, i), k = iso(d); if (i === 35 && d.getMonth() !== m.getMonth()) break
     const ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
     const cls = ['day', d.getMonth() !== m.getMonth() ? 'out' : '', k >= a && k <= b ? 'inr' : '', k === today() ? 'today' : '', k === st.sel ? 'sel' : ''].join(' ')
-    s += `<button class="${cls}" data-k="${k}" aria-label="${nice(k)}, ${ws.length} tréningov"><span class="n">${d.getDate()}</span>${ws.slice(0, 2).map(w => `<span class="pill" style="background:${TC[w.type] || '#878da4'}">${esc(w.type)}</span>`).join('')}${ws.length > 2 ? `<span class="more">+${ws.length - 2}</span>` : ''}${ms.length ? '<span class="pill m">miery</span>' : ''}</button>`
+    s += `<button class="${cls}" data-k="${k}" aria-label="${nice(k)}, ${ws.length} tréningov"><span class="n">${d.getDate()}</span>${ws.slice(0, 2).map(w => `<span class="pill" style="background:${TC[w.type] || 'var(--t-ine)'}">${esc(w.type)}</span>`).join('')}${ws.length > 2 ? `<span class="more">+${ws.length - 2}</span>` : ''}${ms.length ? '<span class="pill m">miery</span>' : ''}</button>`
   }
   $('#cal').innerHTML = s
   $('#leg2').innerHTML = TYPES.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') + '<span><i style="background:var(--soft)"></i>zvolené obdobie</span>'
@@ -213,11 +253,11 @@ function calendar() {
 function wCard(w, act, title, isNew) {
   const ex = (w.exercises || []).filter(e => e.n)
   const badge = n => isNew && isNew(n) ? ' <span class="newex">nový cvik</span>' : ''
-  return `<div class="entry" style="border-left-color:${TC[w.type] || '#878da4'}"><h3>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${badge(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">🗑 Zmazať</button></div>` : '')}</div>`
+  return `<div class="entry"><h3><i class="tdot" style="background:${TC[w.type] || 'var(--t-ine)'}"></i>${title ? esc(title) + ' · ' : ''}${esc(w.type)}</h3><div class="meta">${esc((w.who || []).join(' a '))} · ${esc(w.minutes)} min · ${esc(w.intensity || '')}${w.paidBy ? ` · platil ${esc(w.paidBy)}${w.paid != null ? ' ' + esc(nf(w.paid, 2)) + ' €' : ''}` : ''}</div>${ex.length ? '<ul>' + ex.map(e => `<li>${esc(e.n)}${badge(e.n)}${e.s || e.r ? ` ${esc(e.s || '?')}×${esc(e.r || '?')}` : ''}${Number(e.kg) ? ` @ ${esc(nf(e.kg))} kg` : ''}</li>`).join('') + '</ul>' : ''}${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-ew="${esc(w.id)}">Upraviť</button><button class="del" data-dw="${esc(w.id)}">${IC.trash}Zmazať</button></div>` : '')}</div>`
 }
 function mCard(m, act, title) {
   const v = MET.filter(([k]) => m[k] != null && m[k] !== '').map(([k, l, u]) => `${l} ${nf(m[k])} ${u}`).join(' · ')
-  return `<div class="entry" style="border-left-color:${pcol(m.who)}"><h3>${title ? esc(title) + ' · ' : ''}Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">🗑 Zmazať</button></div>` : '')}</div>`
+  return `<div class="entry"><h3><i class="tdot" style="background:${pcol(m.who)}"></i>${title ? esc(title) + ' · ' : ''}Miery: ${esc(m.who)}</h3><div class="meta">${esc(v)}</div>${m.note ? `<div class="note">${esc(m.note)}</div>` : ''}${act ?? (canWrite ? `<div class="act"><button data-em="${esc(m.id)}">Upraviť</button><button class="del" data-dm="${esc(m.id)}">${IC.trash}Zmazať</button></div>` : '')}</div>`
 }
 function dayPanel() {
   const k = st.sel, ws = W.filter(w => w.date === k && byWho(w)), ms = M.filter(x => x.date === k && (st.who === 'all' || x.who === st.who))
@@ -309,10 +349,10 @@ function todayCard() {
   const next = lastPlanned ? (planDayOf(lastPlanned) + 1) % PLAN.days.length : 0, d = PLAN.days[next]
   const forWho = who.length === 1 ? ` · ${esc(who[0])}` : ''
   let h
-  if (days === 0) h = `<b>Dnes ste už cvičili 💪${forWho}</b><span>Zajtra si daj oddych – svaly rastú počas regenerácie. Ďalší na rade: ${esc(d.name)}.</span>`
-  else if (days === 1) h = `<b>Dnes oddych 😴${forWho}</b><span>Včera bol tréning. Prechádzka alebo strečing sú v pohode; poriadne sa vyspi a jedz bielkoviny. Ďalší tréning: ${esc(d.name)}.</span>`
+  if (days === 0) h = `<b>Dnes ste už cvičili${forWho}</b><span>Zajtra si daj oddych – svaly rastú počas regenerácie. Ďalší na rade: ${esc(d.name)}.</span>`
+  else if (days === 1) h = `<b>Dnes oddych${forWho}</b><span>Včera bol tréning. Prechádzka alebo strečing sú v pohode; poriadne sa vyspi a jedz bielkoviny. Ďalší tréning: ${esc(d.name)}.</span>`
   else h = `<b>Dnes je tréningový deň${forWho}</b><span>${esc(d.name)}${d.focus ? ' – ' + esc(d.focus) : ''}. ${days == null ? 'Zatiaľ žiadny tréning – začnite podľa plánu.' : `Posledný tréning pred ${days} ${pl(days, 'dňom', 'dňami', 'dňami')}.`}</span>` +
-    `<div class="chips"><button class="btn" data-plan="${next}">Zapísať ${esc(d.name.split(':')[0])}</button><button class="btn ghost" data-planv="${next}">🔀 S variáciami</button></div>`
+    `<div class="chips"><button class="btn" data-plan="${next}">Zapísať ${esc(d.name.split(':')[0])}</button><button class="btn ghost" data-planv="${next}">${IC.shuffle}S variáciami</button></div>`
   el.innerHTML = `<div class="todayc">${h}</div>`
 }
 /* knižnica cvikov a návody */
@@ -343,25 +383,25 @@ function openGuide(n) {
   const last = lastKgFor(n), sg = suggest(n, advWho(), 3), vs = variantsOf(n)
   const fig = reduceMotion()
     ? `<div class="gfig2"><figure>${figureSVG(g, 'start')}1. začiatok</figure><figure>${figureSVG(g, 'end')}2. koniec</figure></div>`
-    : `<div class="gfig">${figureSVG(g, 'anim')}<span class="gfig-l">▶ ukážka pohybu</span></div>`
+    : `<div class="gfig">${figureSVG(g, 'anim')}<span class="gfig-l">Ukážka pohybu</span></div>`
   const ml = muscleList(g.m), prim = ml.filter(([, v]) => v === 3).map(([k]) => MUSCLES[k])
   const dots = v => [1, 2, 3].map(i => `<i class="${i <= v ? 'on l' + v : ''}"></i>`).join('')
   $('#gBody').innerHTML = `
     <div class="ghead"><h2>${esc(g.n)}</h2>
-      <div class="gmeta"><span>${esc(g.cat)}</span>${prim.length ? `<span class="hot">💪 ${esc(prim.join(', '))}</span>` : ''}</div></div>
+      <div class="gmeta"><span>${esc(g.cat)}</span>${prim.length ? `<span class="hot">${esc(prim.join(', '))}</span>` : ''}</div></div>
     ${fig}
-    <section class="gcard"><h3>💪 Čo precvičíš a ako veľmi</h3>
+    <section class="gcard"><h3>Čo precvičíš a ako veľmi</h3>
       <div class="gmus">${bodyMapSVG(g.m)}
         <ul class="mload">${ml.map(([k, v]) => `<li><span>${esc(MUSCLES[k])}</span><span class="dots" aria-label="${LEVEL[v]}">${dots(v)}</span><em>${LEVEL[v]}</em></li>`).join('')}</ul></div>
       <div class="mleg"><span><i class="l3"></i>hlavný</span><span><i class="l2"></i>pomocný</span><span><i class="l1"></i>stabilizácia</span></div>
     </section>
-    <section class="gcard"><h3>🏋️ Náradie</h3><p>${esc(g.eq)}</p></section>
-    <section class="gcard"><h3>📋 Ako na to</h3><ol class="steps">${g.how.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol></section>
-    <section class="gcard warn"><h3>⚠️ Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>
-    <section class="gcard tip"><h3>💡 Tip pre začiatočníka</h3><p>${esc(g.tip)}</p>
+    <section class="gcard"><h3>Náradie</h3><p>${esc(g.eq)}</p></section>
+    <section class="gcard"><h3>Ako na to</h3><ol class="steps">${g.how.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol></section>
+    <section class="gcard warn"><h3>Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></section>
+    <section class="gcard tip"><h3>Tip pre začiatočníka</h3><p>${esc(g.tip)}</p>
       <p><b>Opakovania 8–10.</b> Keď dáš všetky série po 10, pridaj ${nf(KG_STEP)} kg a začni od 8.</p>
       ${sg ? `<p class="mine"><b>Pre teba:</b> ${esc(sugText(sg))}</p>` : last ? `<p class="mine"><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})</p>` : ''}</section>
-    ${vs.length ? `<section><h3>🔀 Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 8px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p>
+    ${vs.length ? `<section><h3>Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 8px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p>
       <div class="vgrid">${vs.map(v => { const x = byName[v]; return `<button type="button" class="vcard" data-guide="${esc(v)}">${figureSVG(x, 'end')}<b>${esc(v)}</b><span>${esc(muscleList(x.m).filter(([, l]) => l === 3).map(([k]) => MUSCLES[k]).join(', '))}</span></button>` }).join('')}</div></section>` : ''}
     <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button>${canWrite ? `<button type="button" class="btn" data-gadd="${esc(g.n)}">+ Zapísať do tréningu</button>` : ''}</div>`
   $('#gBody').querySelector('[data-close]').onclick = close
@@ -381,10 +421,10 @@ function plan() {
   if (!PLAN || !Array.isArray(PLAN.days)) { $('#pTitle').textContent = 'Tréningový plán'; $('#pNote').textContent = 'Plán zatiaľ nie je pripravený.'; $('#pDays').innerHTML = ''; $('#pRules').hidden = true; return }
   $('#pTitle').textContent = PLAN.title || 'Tréningový plán'; $('#pNote').textContent = PLAN.intro || ''
   const adv = advWho()
-  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => {
+  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><span class="tchip"><i style="background:${TC[d.type] || 'var(--blue)'}"></i>${esc(d.type)} · ${esc(d.minutes)} min</span><div>${(d.ex || []).map(e => {
     const g = byName[exName(e.n)], tag = g ? 'button' : 'div', sg = suggest(exName(e.n), adv, e.s)
-    return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}${sg ? `<small class="sug${sg.up ? ' up' : ''}">${sg.up ? '⬆ ' : ''}${esc(sugText(sg))}</small>` : ''}</${tag}>`
-  }).join('')}</div>${canWrite && ready ? `<div class="pbtns"><button class="btn" data-plan="${i}">Zapísať tento tréning</button><button class="btn ghost" data-planv="${i}">🔀 Zapísať s variáciami</button></div>` : ''}</div>`).join('')
+    return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}${sg ? `<small class="sug${sg.up ? ' up' : ''}">${sg.up ? IC.up : ''}${esc(sugText(sg))}</small>` : ''}</${tag}>`
+  }).join('')}</div>${canWrite && ready ? `<div class="pbtns"><button class="btn" data-plan="${i}">Zapísať tento tréning</button><button class="btn ghost" data-planv="${i}">${IC.shuffle}Zapísať s variáciami</button></div>` : ''}</div>`).join('')
   $('#pRules').hidden = !(PLAN.rules && PLAN.rules.length); $('#pRules').innerHTML = '<h2>Ako s plánom pracovať</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + (PLAN.rules || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
 }
 document.body.addEventListener('click', e => {
@@ -398,7 +438,7 @@ const anyOpen = () => !!document.querySelector('.ov.open')
 const open = id => { $(id).classList.add('open') }
 const close = () => {
   document.querySelectorAll('.ov').forEach(o => o.classList.remove('open'))
-  if (typeof rec !== 'undefined' && rec) { rec.cancel(); rec = null; clearInterval(recTimer); const b = $('#dMic'); b.classList.remove('rec'); b.textContent = '🎤 Hovoriť' }
+  if (typeof rec !== 'undefined' && rec) { rec.cancel(); rec = null; clearInterval(recTimer); const b = $('#dMic'); b.classList.remove('rec'); b.innerHTML = IC.mic + 'Hovoriť' }
 }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = close)
 document.querySelectorAll('.ov').forEach(o => o.onclick = e => { if (e.target === o) close() })
@@ -570,7 +610,7 @@ function dRender() {
   const act = (k, i) => `<div class="act"><button type="button" data-dp${k}="${i}">Upraviť</button><button type="button" class="del" data-dx${k}="${i}">Vyhodiť</button></div>`
   let h = dQuestion ? `<div class="q">${esc(dQuestion)}</div>` : ''
   if (dMissing.length) h += `<div class="miss"><b>Chýba:</b><ul>${dMissing.map(m => `<li>${esc(m)}</li>`).join('')}</ul></div>`
-  if (dQuestion || dMissing.length) h += `<div class="ans"><input type="text" id="dAns" placeholder="Doplň, napr. bench 60, drep 80, hodinu" enterkeyhint="send" autocomplete="off"><button type="button" class="btn" id="dAnsGo">Doplniť</button></div><p class="note" style="margin:-4px 0 0">Alebo ťukni na 🎤 Hovoriť a doplnenie povedz.</p>`
+  if (dQuestion || dMissing.length) h += `<div class="ans"><input type="text" id="dAns" placeholder="Doplň, napr. bench 60, drep 80, hodinu" enterkeyhint="send" autocomplete="off"><button type="button" class="btn" id="dAnsGo">Doplniť</button></div><p class="note" style="margin:-4px 0 0">Alebo ťukni na Hovoriť a doplnenie povedz.</p>`
   const known = new Set([...W.flatMap(w => (w.exercises || []).map(e => exName(e.n))), ...((PLAN && PLAN.days) || []).flatMap(d => (d.ex || []).map(e => exName(e.n))), ...EXERCISES.map(e => e.n)])
   const isNew = n => !known.has(exName(n))
   h += dPend.workouts.map((w, i) => wCard(w, act('w', i), nice(w.date), isNew)).join('')
@@ -595,7 +635,7 @@ $('#fD').onsubmit = async e => {
   msg($('#dErr'), '')
   const imp = parseImport(text)
   if (imp) return dShow(imp, imp.__q ? 'Claude sa pýta: ' + imp.__q : '')          // kód z chatu – spracuje sa priamo v telefóne, bez API
-  if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj API kľúč – Gemini je zadarmo. Bez kľúča použi návod pre chat a vlož odpoveď cez 📋.', true)
+  if (!ai.getKey() || !ai.getMe()) return openS('Na spracovanie textu priamo v appke si vyber, kto si, a zadaj API kľúč – Gemini je zadarmo. Bez kľúča použi návod pre chat a vlož odpoveď cez Vložiť z chatu.', true)
   if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie diktátu treba internet.')
   await busy($('#dGo'), async () => {
     const stop = ticking($('#dGo'), 'Spracúvam…')
@@ -677,12 +717,12 @@ async function startGeminiVoice(btn) {
   if (!navigator.onLine) return msg($('#dErr'), 'Na spracovanie hlasu treba internet.')
   try { rec = await startRecording() } catch (e) { rec = null; return msg($('#dErr'), micErr(e)) }
   btn.classList.add('rec')
-  const tick = () => { if (!rec) return; const s = Math.floor(rec.seconds()); btn.textContent = `⏹ Hotovo · ${s} s ${rec.level() > 0.02 ? '🔊' : '…'}`; if (s >= 90) finishGeminiVoice(btn) }
+  const tick = () => { if (!rec) return; const s = Math.floor(rec.seconds()); btn.innerHTML = `${IC.stop}Hotovo · ${s} s<i class="lvl${rec.level() > 0.02 ? ' on' : ''}" aria-hidden="true"></i>`; if (s >= 90) finishGeminiVoice(btn) }
   tick(); recTimer = setInterval(tick, 300)
 }
 async function finishGeminiVoice(btn) {
   clearInterval(recTimer); const r = rec; rec = null
-  btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť'
+  btn.classList.remove('rec'); btn.innerHTML = IC.mic + 'Hovoriť'
   if (!r) return
   if (r.seconds() < 1) { await r.cancel(); return msg($('#dErr'), 'Nahrávka je prikrátka – ťukni, povedz celý opis a potom ťukni na Hotovo.') }
   const audio = await r.stop()
@@ -738,7 +778,7 @@ $('#dMic').onclick = async () => {
       if (!available) throw new Error('not available')
       let p = await sr.checkPermissions(); if (p.speechRecognition !== 'granted') p = await sr.requestPermissions()
       if (p.speechRecognition !== 'granted') throw new Error('permission')
-      micOn = true; btn.classList.add('rec'); btn.textContent = '⏹ Počúvam… hovor'
+      micOn = true; btn.classList.add('rec'); btn.innerHTML = IC.stop + 'Počúvam… hovor'
       const timeout = new Promise((_, rej) => { timer = setTimeout(() => { sr.stop().catch(() => { }); rej(new Error('TIMEOUT')) }, 25000) })
       const r = await Promise.race([sr.start({ language: 'sk-SK', maxResults: 1, partialResults: false, popup: false }), timeout])
       const t = (r && r.matches || [])[0]
@@ -746,11 +786,11 @@ $('#dMic').onclick = async () => {
     } else {
       const p = webSpeech()
       if (!p) throw new Error('not available')
-      micOn = true; btn.classList.add('rec'); btn.textContent = '⏹ Počúvam… hovor'
+      micOn = true; btn.classList.add('rec'); btn.innerHTML = IC.stop + 'Počúvam… hovor'
       addText(await p)
     }
   } catch (err) { msg($('#dErr'), speechErr(err && (err.message || err))) }
-  finally { clearTimeout(timer); micOn = false; btn.classList.remove('rec'); btn.textContent = '🎤 Hovoriť' }
+  finally { clearTimeout(timer); micOn = false; btn.classList.remove('rec'); btn.innerHTML = IC.mic + 'Hovoriť' }
 }
 let sMe = '', sThenDict = false, sProv = 'claude'
 const PROV_INFO = {
