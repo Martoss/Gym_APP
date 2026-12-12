@@ -54,7 +54,15 @@ const NEUTRAL_R = [
   [[55, 186], [61, 186], [64, 194], [54, 194]],                 // chodidlo
 ]
 
-const poly = (pts, cls, dx) => `<polygon class="${cls}" points="${pts.map(([x, y]) => `${x + dx},${y}`).join(' ')}"/>`
+// hladký tvar: krivky cez stredy hrán, vrcholy sú riadiace body → oblé svaly bez ostrých rohov
+const r1 = v => Math.round(v * 10) / 10
+const poly = (pts, cls, dx) => {
+  const P = pts.map(([x, y]) => [x + dx, y]), n = P.length
+  const mid = i => { const a = P[i % n], b = P[(i + 1) % n]; return [r1((a[0] + b[0]) / 2), r1((a[1] + b[1]) / 2)] }
+  let d = `M${mid(n - 1).join(',')}`
+  for (let i = 0; i < n; i++) d += `Q${P[i].join(',')} ${mid(i).join(',')}`
+  return `<path class="${cls}" d="${d}Z"/>`
+}
 function view(dx, sideList, centerList, m, label, abs) {
   const lv = k => (m && m[k]) ? ` l${m[k]}` : ''
   let s = `<ellipse class="bm-n" cx="${50 + dx}" cy="13" rx="8.5" ry="10.5"/>`

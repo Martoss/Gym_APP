@@ -27,6 +27,7 @@ import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom dik
 const NATIVE = Capacitor.isNativePlatform()
 // Ikony (SVG, farba podľa textu) – namiesto emoji v rozhraní
 const IC = {
+  "check": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>",
   "mic": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z\"/><path d=\"M19 11a7 7 0 0 1-14 0M12 18v3\"/></svg>",
   "paste": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"8\" y=\"3\" width=\"8\" height=\"4\" rx=\"1\"/><path d=\"M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2\"/></svg>",
   "copy": "<svg class=\"ic\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg>",
@@ -363,8 +364,8 @@ function openChooser(i) {
 function renderChooser() {
   const { i, slots, last } = chooser, d = PLAN.days[i]
   const changed = slots.filter(s => s.prev ? s.pick !== s.prev : s.pick !== exName(s.x.n)).length
-  $('#vBody').innerHTML = `<h2>${esc(d.name)}</h2>
-    <p class="note" style="margin:0">${last ? `Minulý tréning tohto dňa: ${esc(nice(last.date))}. Zmenené cviky sú zvýraznené.` : 'Tento deň ste ešte necvičili – zmeny sa porovnávajú s plánom.'} Ťukni na inú možnosť a cvik sa vymení.</p>
+  $('#vBody').innerHTML = `<h2>Začať: ${esc(d.name)}</h2>
+    <p class="note" style="margin:0">${last ? `Minule (${esc(nice(last.date))}) si robil cviky so značkou „minule“. Skús dnes niečo nové – návrhy sú zvýraznené.` : 'Tento deň si ešte necvičil – návrhy sú zvýraznené oproti plánu.'} Ťukni na inú možnosť a cvik sa vymení.</p>
     ${slots.map((s, k) => {
       const ref = s.prev || exName(s.x.n), chg = s.pick !== ref
       return `<section class="vslot${chg ? ' chg' : ''}">
@@ -373,10 +374,117 @@ function renderChooser() {
         ${s.opts.length > 1 ? `<div class="chips">${s.opts.map(o => `<button type="button" class="chip sm${o === s.pick ? ' on' : ''}" data-vs="${k}" data-vo="${esc(o)}">${esc(o)}${o === s.prev ? '<small> · minule</small>' : ''}</button>`).join('')}</div>` : ''}
       </section>`
     }).join('')}
-    <div class="foot"><button type="button" class="btn ghost" data-close>Zrušiť</button><button type="button" class="btn" id="vGo">Zapísať tréning${changed ? ` · ${changed} ${pl(changed, 'zmena', 'zmeny', 'zmien')}` : ''}</button></div>`
-  $('#vBody').querySelector('[data-close]').onclick = close
+    <div class="foot"><button type="button" class="btn ghost" id="vGo">Len zapísať</button><button type="button" class="btn red" id="vStart">Začať tréning${changed ? ` · ${changed} ${pl(changed, 'zmena', 'zmeny', 'zmien')}` : ''}</button></div>`
+  $('#vStart').onclick = () => startLive(chooser.i, chooser.slots.map(s => s.pick))
   $('#vGo').onclick = () => logPlanDay(chooser.i, chooser.slots.map(s => s.pick))
 }
+/* ---------- živý tréning (Začať tréning) ---------- */
+const LIVE_LS = 'td-active', REST_S = 90
+let live = null, liveTick = null, restUntil = 0
+const liveSave = () => { try { live ? localStorage.setItem(LIVE_LS, JSON.stringify(live)) : localStorage.removeItem(LIVE_LS) } catch (e) { } }
+const mmss = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0') }
+function startLive(i, picks) {
+  const d = PLAN.days[i], who = planWho(), adv = planAdv(who)
+  const ex = (d.ex || []).map((x, k) => {
+    const n = (picks && picks[k]) || exName(x.n), timed = !!(byName[n] || {}).timed, [ps, pr] = slotSR(x, n)
+    const sg = suggest(n, adv, ps), cnt = Math.max(1, parseInt(ps) || 3)
+    const tr = sg ? sg.r : timed ? 60 : (parseInt(pr) || REP_LO)
+    return { n, timed, target: String(tr), sets: Array.from({ length: cnt }, () => ({ kg: sg && !sg.timed ? String(sg.kg) : '', r: '', done: false })) }
+  })
+  const varied = picks && picks.some((p, k) => p !== exName(d.ex[k].n))
+  live = { day: i, name: d.name.split(':')[0], note: varied ? `${d.name} (variácia)` : d.name, type: d.type || 'Silový', who, adv, start: Date.now(), ex }
+  liveSave(); close(); openLive()
+}
+function prevText(n, adv, j) {
+  const l = sortDesc(ofWho(adv)).map(w => (w.exercises || []).find(e => exName(e.n) === n)).find(Boolean)
+  if (!l) return '–'
+  const st2 = Array.isArray(l.sets) && l.sets[j]
+  if (st2) return st2.kg ? `${nf(numv(st2.kg))}×${st2.r}` : `${st2.r}`
+  return numv(l.kg) ? `${nf(numv(l.kg))}×${l.r || '?'}` : (l.r || '–')
+}
+function renderLive() {
+  if (!live) return
+  $('#aName').textContent = live.name
+  $('#aList').innerHTML = live.ex.map((x, i) => {
+    const g = byName[x.n], sg = suggest(x.n, live.adv, x.sets.length)
+    return `<section class="lex">
+      <div class="lex-h">${g ? `<button type="button" class="lfig mini" data-guide="${esc(x.n)}" aria-label="Návod">${figureSVG(g, 'end')}</button>` : ''}
+        <div><b>${esc(x.n)}</b><small>${sg ? esc(sugText(sg)) : x.timed ? 'Cieľ 60 s, potom +10 s' : `Cieľ ${esc(x.target)} opakovaní`}</small></div></div>
+      <div class="lrow hdr${x.timed ? ' t' : ''}"><span>Séria</span><span>Minule</span>${x.timed ? '' : '<span>kg</span>'}<span>${x.timed ? 'Sekundy' : 'Opak.'}</span><span></span></div>
+      ${x.sets.map((s, j) => `<div class="lrow${s.done ? ' done' : ''}${x.timed ? ' t' : ''}"><span class="no">${j + 1}</span><span class="prev">${esc(prevText(x.n, live.adv, j))}</span>
+        ${x.timed ? '' : `<input type="number" inputmode="decimal" step="0.5" min="0" value="${esc(s.kg)}" data-le="${i}" data-ls="${j}" data-lf="kg" aria-label="kg, séria ${j + 1}">`}
+        <input type="number" inputmode="numeric" min="0" value="${esc(s.r)}" placeholder="${esc(x.target)}" data-le="${i}" data-ls="${j}" data-lf="r" aria-label="${x.timed ? 'sekundy' : 'opakovania'}, séria ${j + 1}">
+        <button type="button" class="chk" data-chk="${i}:${j}" aria-label="Séria hotová" aria-pressed="${s.done}">${IC.check}</button></div>`).join('')}
+      <button type="button" class="linkb" data-addset="${i}">+ Pridať sériu</button>
+    </section>`
+  }).join('')
+}
+function openLive() { if (!live) return; renderLive(); open('#ovA'); $('#liveBar').hidden = true; startLiveTick() }
+function startLiveTick() {
+  clearInterval(liveTick)
+  liveTick = setInterval(() => {
+    if (!live) { clearInterval(liveTick); $('#liveBar').hidden = true; return }
+    const t = mmss((Date.now() - live.start) / 1000)
+    $('#aTime').textContent = t; $('#liveBarT').textContent = `${live.name} · ${t}`
+    $('#liveBar').hidden = $('#ovA').classList.contains('open') || !ready
+    const left = (restUntil - Date.now()) / 1000
+    if (restUntil && left <= 0) { restUntil = 0; $('#aRest').hidden = true; try { navigator.vibrate && navigator.vibrate([200, 100, 200]) } catch (e) { } }
+    else if (restUntil) { $('#aRest').hidden = false; $('#aRestT').textContent = mmss(left) }
+  }, 500)
+}
+$('#aList').addEventListener('input', e => {
+  const t = e.target; if (!t.dataset.lf || !live) return
+  live.ex[+t.dataset.le].sets[+t.dataset.ls][t.dataset.lf] = t.value; liveSave()
+})
+$('#aList').addEventListener('click', e => {
+  const c = e.target.closest('[data-chk]'), a = e.target.closest('[data-addset]')
+  if (c) {
+    const [i, j] = c.dataset.chk.split(':').map(Number), x = live.ex[i], s = x.sets[j]
+    if (!s.done && !s.r) s.r = x.target   // prázdne opakovania = cieľ
+    s.done = !s.done
+    if (s.done) restUntil = Date.now() + REST_S * 1000
+    liveSave(); renderLive()
+  } else if (a) {
+    const x = live.ex[+a.dataset.addset], last = x.sets[x.sets.length - 1] || {}
+    x.sets.push({ kg: last.kg || '', r: '', done: false }); liveSave(); renderLive()
+  }
+})
+$('#aRest').onclick = e => {
+  const b = e.target.closest('[data-rest]'); if (!b) return
+  const v = +b.dataset.rest; restUntil = v ? Math.max(Date.now() + 5000, restUntil + v * 1000) : 0
+  if (!v) $('#aRest').hidden = true
+}
+$('#aMin').onclick = () => { close(); $('#liveBar').hidden = false }
+$('#liveBar').onclick = openLive
+$('#aCancel').onclick = () => {
+  if (!confirm('Zrušiť tréning? Odškrtnuté série sa neuložia.')) return
+  live = null; restUntil = 0; liveSave(); close(); $('#liveBar').hidden = true
+}
+$('#aDone').onclick = async () => {
+  if (!live) return
+  const exercises = live.ex.map(x => {
+    const done = x.sets.filter(s => s.done)
+    if (!done.length) return null
+    const sets = done.map(s => ({ kg: String(s.kg || '').replace(',', '.'), r: String(s.r || '') }))
+    const top = [...sets].sort((a, b) => numv(b.kg) - numv(a.kg) || (parseInt(b.r) || 0) - (parseInt(a.r) || 0))[0]
+    return { n: x.n, s: String(sets.length), r: top.r, kg: numv(top.kg) ? top.kg : '', sets }
+  }).filter(Boolean)
+  if (!exercises.length) return msg($('#aErr'), 'Odškrtni aspoň jednu sériu (✓), inak nie je čo uložiť.')
+  if (!navigator.onLine) return msg($('#aErr'), offlineMsg)
+  const w = { date: iso(new Date(live.start)), who: live.who, type: live.type, minutes: Math.min(600, Math.max(5, Math.round((Date.now() - live.start) / 60000))), intensity: 'Stredná', note: live.note, exercises, paidBy: '', paid: null }
+  await busy($('#aDone'), async () => {
+    try {
+      await db.saveWorkout(w)
+      live = null; restUntil = 0; liveSave(); close(); $('#liveBar').hidden = true
+      await reload('workouts'); toast(`Tréning uložený · ${exercises.length} ${pl(exercises.length, 'cvik', 'cviky', 'cvikov')}, ${w.minutes} min`)
+    } catch (err) { msg($('#aErr'), 'Nepodarilo sa uložiť (' + errText(err) + '). Skús znova.') }
+  })
+}
+// po spustení appky obnov rozbehnutý tréning
+function liveRestore() {
+  try { const s = JSON.parse(localStorage.getItem(LIVE_LS) || 'null'); if (s && s.ex) { live = s; startLiveTick(); $('#liveBar').hidden = false } } catch (e) { }
+}
+
 $('#vBody').onclick = e => {
   const b = e.target.closest('[data-vs]'); if (!b || !chooser) return
   chooser.slots[Number(b.dataset.vs)].pick = b.dataset.vo
@@ -394,6 +502,17 @@ function planDayOf(w) {
   })
   return best
 }
+/** ďalší deň plánu (A → B → C) podľa posledného tréningu osoby, pre ktorú radíme */
+function nextDayIdx() {
+  if (!PLAN || !Array.isArray(PLAN.days) || !PLAN.days.length) return -1
+  const lp = sortDesc(ofWho(advWho()).filter(w => w.date <= today())).find(w => planDayOf(w) >= 0)
+  return lp ? (planDayOf(lp) + 1) % PLAN.days.length : 0
+}
+$('#cS').onclick = () => {
+  if (live) { close(); return openLive() }   // už beží → pokračuj
+  const i = nextDayIdx(); if (i < 0) return
+  openChooser(i)
+}
 function todayCard() {
   const el = $('#today')
   if (!canWrite || !PLAN || !Array.isArray(PLAN.days) || !PLAN.days.length) { el.innerHTML = ''; return }
@@ -407,7 +526,7 @@ function todayCard() {
   if (days === 0) h = `<b>Dnes ste už cvičili${forWho}</b><span>Zajtra si daj oddych – svaly rastú počas regenerácie. Ďalší na rade: ${esc(d.name)}.</span>`
   else if (days === 1) h = `<b>Dnes oddych${forWho}</b><span>Včera bol tréning. Prechádzka alebo strečing sú v pohode; poriadne sa vyspi a jedz bielkoviny. Ďalší tréning: ${esc(d.name)}.</span>`
   else h = `<b>Dnes je tréningový deň${forWho}</b><span>${esc(d.name)}${d.focus ? ' – ' + esc(d.focus) : ''}. ${days == null ? 'Zatiaľ žiadny tréning – začnite podľa plánu.' : `Posledný tréning pred ${days} ${pl(days, 'dňom', 'dňami', 'dňami')}.`}</span>` +
-    `<div class="chips"><button class="btn" data-plan="${next}">Zapísať ${esc(d.name.split(':')[0])}</button><button class="btn ghost" data-planv="${next}">${IC.shuffle}S variáciami</button></div>`
+    `<div class="chips"><button class="btn red" data-planv="${next}">Začať ${esc(d.name.split(':')[0])}</button><button class="btn ghost" data-plan="${next}">Len zapísať</button></div>`
   el.innerHTML = `<div class="todayc">${h}</div>`
 }
 /* knižnica cvikov a návody */
@@ -530,7 +649,7 @@ function plan() {
   $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><span class="tchip"><i style="background:${TC[d.type] || 'var(--blue)'}"></i>${esc(d.type)} · ${esc(d.minutes)} min</span><div>${(d.ex || []).map(e => {
     const g = byName[exName(e.n)], tag = g ? 'button' : 'div', sg = suggest(exName(e.n), adv, e.s)
     return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}${sg ? `<small class="sug${sg.up ? ' up' : ''}">${sg.up ? IC.up : ''}${esc(sugText(sg))}</small>` : ''}</${tag}>`
-  }).join('')}</div>${canWrite && ready ? `<div class="pbtns"><button class="btn" data-plan="${i}">Zapísať tento tréning</button><button class="btn ghost" data-planv="${i}">${IC.shuffle}Zapísať s variáciami</button></div>` : ''}</div>`).join('')
+  }).join('')}</div>${canWrite && ready ? `<div class="pbtns"><button class="btn red" data-planv="${i}">Začať tréning</button><button class="btn ghost" data-plan="${i}">Len zapísať</button></div>` : ''}</div>`).join('')
   $('#pRules').hidden = !(PLAN.rules && PLAN.rules.length); $('#pRules').innerHTML = '<h2>Ako s plánom pracovať</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + (PLAN.rules || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
 }
 document.body.addEventListener('click', e => {
@@ -1138,6 +1257,7 @@ async function enter() {
     setStatus('Načítavam…')
     await reload()
     db.subscribe(onLive)
+    liveRestore()
     try { localStorage.removeItem(UPD_LS) } catch (e) { }   // pri každom prihlásení/spustení over hneď
     autoUpdateCheck()
   } finally { entering = false }

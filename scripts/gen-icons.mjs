@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const BLUE = [0x23, 0x40, 0xff], WHITE = [255, 255, 255], CORAL = [0xf2, 0x48, 0x2a]
+const BLUE = [0x0b, 0x0b, 0x0c], WHITE = [255, 255, 255], CORAL = [0xff, 0x3b, 0x30]
 
 // ---- PNG ----
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
@@ -78,7 +78,7 @@ if (existsSync(RES)) {
     write(join(RES, `mipmap-${d}/ic_launcher_round.png`), render(48 * k, 48 * k, { bg: 'circle', scale: .85 }))
     write(join(RES, `mipmap-${d}/ic_launcher_foreground.png`), render(108 * k, 108 * k, { bg: 'none', scale: .78 }))
   }
-  write(join(RES, 'values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#2340FF</color>\n</resources>\n')
+  write(join(RES, 'values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0B0B0C</color>\n</resources>\n')
   // splash obrázky: prepíš všetky existujúce splash.png rovnakej veľkosti
   const walk = dir => readdirSync(dir).flatMap(n => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p] })
   for (const f of walk(RES).filter(p => /[\\/]splash\.png$/.test(p))) {
