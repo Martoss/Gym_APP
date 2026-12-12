@@ -67,12 +67,19 @@ Adriánek, Martínek, Patrik
 - Výpady s jednoručkami
 - Rumunský mŕtvy ťah s jednoručkami
 - Francúzsky tlak s jednoručkou
+- Kliky
+- Veslovanie s veľkou činkou v predklone
+- Tlak s veľkou činkou nad hlavu
+- Bicepsový zdvih na kladke
+- Bulharský drep s jednoručkami
+- Hip thrust s veľkou činkou
+- Face pull na kladke
 
 Podľa náradia (v appke majú návody pre začiatočníkov):
-**Jednoručky:** Tlaky s jednoručkami nad hlavu, Upažovanie s jednoručkami, Krčenie ramien s jednoručkami, Tlaky s jednoručkami na šikmej lavici, Tlaky s jednoručkami na rovnej lavici, Bicepsový zdvih s jednoručkami, Kladivové zdvihy s jednoručkami, Veslovanie s jednoručkou v predklone, Goblet drep s jednoručkou, Výpady s jednoručkami, Rumunský mŕtvy ťah s jednoručkami, Francúzsky tlak s jednoručkou
-**Činka:** Drep s veľkou činkou v klietke, Bench press, Rumunský mŕtvy ťah s veľkou činkou, Bicepsový zdvih s EZ tyčou
-**Stroje a kladky:** Tricepsové sťahovanie na kladke, Sťahovanie hornej kladky na hrudník, Veslovanie na dolnej kladke, Leg press, Hack drep, Predkopávanie na stroji, Zakopávanie na stroji
-**Vlastná váha:** Plank, Hyperextenzie, Zhyby, Airbike intervaly
+**Jednoručky:** Tlaky s jednoručkami nad hlavu, Upažovanie s jednoručkami, Krčenie ramien s jednoručkami, Tlaky s jednoručkami na šikmej lavici, Tlaky s jednoručkami na rovnej lavici, Bicepsový zdvih s jednoručkami, Kladivové zdvihy s jednoručkami, Veslovanie s jednoručkou v predklone, Goblet drep s jednoručkou, Výpady s jednoručkami, Rumunský mŕtvy ťah s jednoručkami, Francúzsky tlak s jednoručkou, Bulharský drep s jednoručkami
+**Činka:** Drep s veľkou činkou v klietke, Bench press, Rumunský mŕtvy ťah s veľkou činkou, Bicepsový zdvih s EZ tyčou, Veslovanie s veľkou činkou v predklone, Tlak s veľkou činkou nad hlavu, Hip thrust s veľkou činkou
+**Stroje a kladky:** Tricepsové sťahovanie na kladke, Sťahovanie hornej kladky na hrudník, Veslovanie na dolnej kladke, Leg press, Hack drep, Predkopávanie na stroji, Zakopávanie na stroji, Bicepsový zdvih na kladke, Face pull na kladke
+**Vlastná váha:** Plank, Hyperextenzie, Zhyby, Airbike intervaly, Kliky
 
 Nepoužívaj staré názvy: „Tricepsové stláčanie na kladke“ → „Tricepsové sťahovanie na kladke“, „Hyperextenzie na rímskej lavici“ → „Hyperextenzie“.
 Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „nový cvik“. Ak má používateľ v chate novší
@@ -80,26 +87,26 @@ Cviky, ktoré tu nie sú, pomenuj krátko a spisovne; appka ich označí ako „
 
 ## Plán
 ### Deň A: hrudník, ramená, triceps (Silový, 50 min)
-- Drep s veľkou činkou v klietke: 4 × 8
-- Bench press: 4 × 8
-- Tlaky s jednoručkami nad hlavu: 3 × 10
-- Upažovanie s jednoručkami: 3 × 15
-- Tricepsové sťahovanie na kladke: 3 × 12
+- Drep s veľkou činkou v klietke: 4 × 8–10
+- Bench press: 4 × 8–10
+- Tlaky s jednoručkami nad hlavu: 3 × 8–10
+- Upažovanie s jednoručkami: 3 × 8–10
+- Tricepsové sťahovanie na kladke: 3 × 8–10
 - Plank: 3 × 40 s
 
 ### Deň B: chrbát a biceps (Silový, 50 min)
-- Sťahovanie hornej kladky na hrudník: 4 × 10
-- Veslovanie na dolnej kladke: 3 × 10
-- Rumunský mŕtvy ťah s veľkou činkou: 3 × 10
-- Hyperextenzie: 3 × 12–15
-- Krčenie ramien s jednoručkami: 3 × 12
-- Bicepsový zdvih s EZ tyčou: 3 × 12
+- Sťahovanie hornej kladky na hrudník: 4 × 8–10
+- Veslovanie na dolnej kladke: 3 × 8–10
+- Rumunský mŕtvy ťah s veľkou činkou: 3 × 8–10
+- Hyperextenzie: 3 × 8–10
+- Krčenie ramien s jednoručkami: 3 × 8–10
+- Bicepsový zdvih s EZ tyčou: 3 × 8–10
 
 ### Deň C: nohy a kondícia (HIIT / Kruhový, 50 min)
-- Leg press: 3 × 12
-- Hack drep: 3 × 10
-- Predkopávanie na stroji: 3 × 12
-- Zakopávanie na stroji: 3 × 12
-- Tlaky s jednoručkami na šikmej lavici: 3 × 10
+- Leg press: 3 × 8–10
+- Hack drep: 3 × 8–10
+- Predkopávanie na stroji: 3 × 8–10
+- Zakopávanie na stroji: 3 × 8–10
+- Tlaky s jednoručkami na šikmej lavici: 3 × 8–10
 - Zhyby: 3 × max
 - Airbike intervaly: 8 × 20 s naplno / 40 s voľne

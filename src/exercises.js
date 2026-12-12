@@ -9,7 +9,7 @@ export const BASICS = [
   ['Dýchanie', 'Pri námahe (zdvíhaš, tlačíš) vydýchni, pri spúšťaní sa nadýchni. Pri drepe a mŕtvom ťahu sa pred pohybom nadýchni do brucha a spevni ho.'],
   ['Pomaly a pod kontrolou', 'Spúšťaj váhu pomaly (asi 2–3 sekundy), hore pokojne. Žiadne švihanie ani hádzanie váhou.'],
   ['Prestávky', 'Medzi sériami 1,5–2 minúty. Medzi cvikmi si pripravte náradie a napite sa.'],
-  ['Kedy pridať', 'Keď zvládneš všetky série s horným počtom opakovaní, nabudúce pridaj najmenší krok (jednoručky 2,5 kg, tyč 2,5–5 kg). Zapisuj si váhy – appka ti ich predvyplní.'],
+  ['Koľko opakovaní a kedy pridať', 'Na rast svalov a sily rob 8–10 opakovaní. S rovnakou váhou pridávaj opakovania; keď zvládneš 3 série po 10, nabudúce pridaj najmenší krok (jednoručky 2,5 kg, tyč 2,5–5 kg) a začni znova od 8. Zapisuj si váhy aj opakovania – appka ti to predvyplní.'],
   ['Bezpečnosť', 'Pri drepe a bench presse vždy nastav bezpečnostné ramená v klietke. Pri ťažkých sériách nech druhý istí. Ostrá bolesť v kĺbe = stop.'],
   ['Na konci', 'Pár minút ľahkého strečingu stehien, zadku, hrudníka a ramien. Svalovica 1–2 dni po tréningu je na začiatku normálna.'],
 ]
@@ -370,7 +370,7 @@ export const EXERCISES = [
       'Zdvihni sa hore len do rovnej línie tela – nezakláňaj sa.',
     ],
     mistakes: ['Zakláňanie hore (prehnutie).', 'Švihanie.'],
-    tip: 'Najprv bez záťaže 3× 12–15. Neskôr môžeš držať kotúč na hrudi.',
+    tip: 'Najprv bez záťaže 3× 8–10. Keď je 10 ľahké, drž kotúč na hrudi (5–10 kg).',
   },
   {
     n: 'Zhyby', cat: 'Vlastná váha', muscles: 'chrbát, biceps', eq: 'hrazda',
@@ -399,6 +399,150 @@ export const EXERCISES = [
     mistakes: ['Vyletieť naplno hneď v prvom intervale.', 'Hrbenie sa.'],
     tip: 'Prvý raz radšej 5 intervalov – airbike je zradne náročný.',
   },
+
+  // ---------- variácie (nové cviky) ----------
+  {
+    n: 'Kliky', cat: 'Vlastná váha', muscles: 'hrudník, triceps, stred tela', eq: 'podložka',
+    start: { anchor: ['an', 30, 6], torso: 22.7, thigh: -157.3, shin: -157.3, foot: -80, uarm: -90, farm: -90 },
+    end: { anchor: ['an', 30, 6], torso: 8, thigh: -172, shin: -172, foot: -80, uarm: -167.8, farm: -43.3 },
+    props: [['rect', 10, 0, 180, 2, 1]],
+    how: [
+      'Dlane polož na zem o niečo širšie ako plecia, nohy natiahni dozadu na špičky.',
+      'Telo drž rovno ako dosku – stiahni brucho aj zadok.',
+      'Pokrč lakte (smerujú šikmo dozadu) a spusti hrudník takmer k zemi.',
+      'Vytlač sa späť hore do vystretých rúk.',
+    ],
+    mistakes: ['Prepadnuté boky.', 'Lakte roztiahnuté do strán.', 'Len polovičný pohyb.'],
+    tip: 'Ak 8 nezvládneš, rob ich s rukami na lavici (čím vyššie, tým ľahšie). Keď dáš 3× 10, polož nohy na lavicu.',
+  },
+  {
+    n: 'Veslovanie s veľkou činkou v predklone', cat: 'Činka', muscles: 'stred chrbta, široký sval, biceps', eq: 'olympijská tyč alebo EZ tyč',
+    start: { anchor: ['an', 100, 0], torso: 35, thigh: -44, shin: -85, uarm: -90, farm: -90 },
+    end: { anchor: ['an', 100, 0], torso: 35, thigh: -44, shin: -85, uarm: -170, farm: -80 },
+    tool: 'bb', props: [],
+    how: [
+      'Chyť tyč nadhmatom na šírku pliec, kolená mierne pokrč a predkloň sa s rovným chrbtom (trup asi 45°).',
+      'Tyč visí pod plecami na vystretých rukách.',
+      'Pritiahni tyč k spodnej časti brucha, lakte idú popri tele dozadu, lopatky stiahni.',
+      'Pomaly spusti dole – trup sa nehýbe.',
+    ],
+    mistakes: ['Okrúhly chrbát.', 'Švihanie trupom hore-dole.'],
+    tip: 'Začni s prázdnou tyčou (20 kg) alebo EZ tyčou, kým nemáš istý predklon.',
+  },
+  {
+    n: 'Tlak s veľkou činkou nad hlavu', cat: 'Činka', muscles: 'plecia, triceps, stred tela', eq: 'olympijská tyč, silová klietka',
+    start: { anchor: ['an', 100, 0], ...STAND, uarm: -70, farm: 100 },
+    end: { anchor: ['an', 100, 0], ...STAND, uarm: 88, farm: 92 },
+    tool: 'bb', pad: 24, props: [['rect', 62, 0, 4, 146], ['rect', 140, 0, 4, 146]],
+    how: [
+      'Tyč v klietke nastav do výšky pliec, chyť ju o niečo širšie ako plecia a vyber ju na predné plecia.',
+      'Stoj pevne, chodidlá na šírku bokov, stiahni brucho a zadok.',
+      'Vytlač tyč rovno nad hlavu – hlavu na chvíľu stiahni dozadu, nech tyč prejde.',
+      'Pomaly ju spusti späť na plecia.',
+    ],
+    mistakes: ['Prehnutie v krížoch.', 'Tyč ide pred hlavou namiesto nad ňu.'],
+    tip: 'Je to ťažký cvik – začni s prázdnou tyčou (20 kg).',
+  },
+  {
+    n: 'Bicepsový zdvih na kladke', cat: 'Stroje a kladky', muscles: 'biceps, predlaktie', eq: 'dolná kladka, rovná tyčka',
+    start: { anchor: ['an', 95, 0], ...STAND, uarm: -88, farm: -85 },
+    end: { anchor: ['an', 95, 0], ...STAND, uarm: -80, farm: 70 },
+    tool: 'handle', cable: [138, 10], props: [['rect', 142, 0, 8, 150]],
+    how: [
+      'Postav sa čelom ku dolnej kladke, chyť tyčku podhmatom, ruky natiahnuté.',
+      'Lakte pri tele, vytoč tyčku k hrudníku.',
+      'Pomaly ju pusti späť dole – kladka ťahá rovnomerne celý pohyb.',
+    ],
+    mistakes: ['Švihanie trupom.', 'Lakte idú dopredu.'],
+    tip: 'Dobrá variácia k EZ tyči – kladka drží napätie aj dole. Začni s 10–20 kg.',
+  },
+  {
+    n: 'Bulharský drep s jednoručkami', cat: 'Jednoručky', muscles: 'stehná, zadok, rovnováha', eq: 'jednoručky, lavica',
+    start: { anchor: ['an', 120, 0], torso: 85, thigh: -75, shin: -95, thigh2: -120, shin2: -177.5, foot2: 180, uarm: -90, farm: -90 },
+    end: { anchor: ['an', 120, 0], torso: 80, thigh: -10, shin: -105, thigh2: -114.7, shin2: 119.2, foot2: 180, uarm: -90, farm: -90 },
+    tool: 'db', props: [['rect', 25, 30, 55, 5], ['line', 32, 0, 32, 30], ['line', 73, 0, 73, 30]],
+    how: [
+      'Postav sa asi krok pred lavicu, zadnú nohu polož nártom na lavicu.',
+      'Jednoručky drž pri bokoch, trup vzpriamene.',
+      'Spusti sa rovno dole, kým predné stehno nie je skoro vodorovne.',
+      'Zatlač prednou nohou a vráť sa hore. Sprav opakovania a vymeň nohy.',
+    ],
+    mistakes: ['Predná noha príliš blízko lavice.', 'Predné koleno padá dovnútra.'],
+    tip: 'Najprv bez váhy – je to ťažšie, ako vyzerá. Potom 2× 6–10 kg.',
+  },
+  {
+    n: 'Hip thrust s veľkou činkou', cat: 'Činka', muscles: 'zadok, zadné stehná', eq: 'olympijská tyč, lavica, podložka na tyč',
+    start: { anchor: ['sh', 60, 34], torso: 150, thigh: 40, shin: -80, uarm: -57, farm: 0 },
+    end: { anchor: ['sh', 60, 34], torso: 180, thigh: 0, shin: -104, uarm: -27, farm: 29.6 },
+    tool: 'bb', props: [['rect', 18, 26, 44, 6], ['line', 24, 0, 24, 26], ['line', 56, 0, 56, 26]],
+    how: [
+      'Sadni si na zem, lopatky opri o okraj lavice. Tyč (s podložkou) polož cez boky.',
+      'Chodidlá na zem na šírku bokov, kolená pokrčené.',
+      'Zatlač pätami a zdvihni boky, kým telo od pliec po kolená netvorí rovnú líniu. Hore stlač zadok.',
+      'Pomaly spusti boky dole.',
+    ],
+    mistakes: ['Prehnutie v krížoch hore.', 'Tlačenie cez špičky namiesto piat.'],
+    tip: 'Začni s prázdnou tyčou, zadok znesie veľa – pridávaj rýchlejšie.',
+  },
+  {
+    n: 'Face pull na kladke', cat: 'Stroje a kladky', muscles: 'zadné plecia, horný chrbát', eq: 'horná kladka, lano',
+    start: { anchor: ['an', 85, 0], torso: 88, thigh: -90, shin: -90, uarm: 5, farm: 5 },
+    end: { anchor: ['an', 85, 0], torso: 88, thigh: -90, shin: -90, uarm: -175, farm: 30 },
+    tool: 'handle', cable: [140, 118], props: [['rect', 144, 0, 8, 150]],
+    how: [
+      'Kladku nastav do výšky tváre, chyť lano oboma rukami, ustúp, ruky natiahnuté.',
+      'Ťahaj lano k tvári, lakte idú do strán a vysoko.',
+      'Na konci roztiahni lano a stiahni lopatky, akoby si ukazoval svaly.',
+      'Pomaly pusti ruky dopredu.',
+    ],
+    mistakes: ['Príliš ťažká váha a zakláňanie.', 'Lakte padajú dole.'],
+    tip: 'Ľahko a pomaly, 10–20 kg. Skvelé pre zdravé plecia popri tlakoch.',
+  },
 ]
 
 export const byName = Object.fromEntries(EXERCISES.map(e => [e.n, e]))
+
+// Variácie na tie isté svaly (obojsmerné). Pri 🔀 sa vyberie tá, ktorú si najdlhšie nerobil.
+const VARIANTS = {
+  'Drep s veľkou činkou v klietke': ['Goblet drep s jednoručkou', 'Hack drep', 'Bulharský drep s jednoručkami', 'Leg press'],
+  'Bench press': ['Tlaky s jednoručkami na rovnej lavici', 'Tlaky s jednoručkami na šikmej lavici', 'Kliky'],
+  'Tlaky s jednoručkami nad hlavu': ['Tlak s veľkou činkou nad hlavu'],
+  'Upažovanie s jednoručkami': ['Face pull na kladke'],
+  'Tricepsové sťahovanie na kladke': ['Francúzsky tlak s jednoručkou'],
+  'Sťahovanie hornej kladky na hrudník': ['Zhyby', 'Veslovanie s jednoručkou v predklone'],
+  'Veslovanie na dolnej kladke': ['Veslovanie s jednoručkou v predklone', 'Veslovanie s veľkou činkou v predklone'],
+  'Rumunský mŕtvy ťah s veľkou činkou': ['Rumunský mŕtvy ťah s jednoručkami', 'Hip thrust s veľkou činkou'],
+  'Hyperextenzie': ['Rumunský mŕtvy ťah s jednoručkami', 'Hip thrust s veľkou činkou'],
+  'Krčenie ramien s jednoručkami': ['Face pull na kladke'],
+  'Bicepsový zdvih s EZ tyčou': ['Bicepsový zdvih s jednoručkami', 'Kladivové zdvihy s jednoručkami', 'Bicepsový zdvih na kladke'],
+  'Leg press': ['Hack drep', 'Goblet drep s jednoručkou', 'Bulharský drep s jednoručkami'],
+  'Hack drep': ['Leg press', 'Goblet drep s jednoručkou'],
+  'Predkopávanie na stroji': ['Výpady s jednoručkami', 'Bulharský drep s jednoručkami'],
+  'Zakopávanie na stroji': ['Rumunský mŕtvy ťah s jednoručkami', 'Hip thrust s veľkou činkou'],
+  'Tlaky s jednoručkami na šikmej lavici': ['Tlaky s jednoručkami na rovnej lavici', 'Bench press', 'Kliky'],
+  'Zhyby': ['Sťahovanie hornej kladky na hrudník'],
+}
+const VAR_MAP = {}
+for (const [a, list] of Object.entries(VARIANTS)) for (const b of list) {
+  (VAR_MAP[a] ||= new Set()).add(b); (VAR_MAP[b] ||= new Set()).add(a)
+}
+/** Variácie cviku (len cviky, ktoré majú návod), v poradí ako sú uvedené. */
+export const variantsOf = n => [...(VAR_MAP[n] || [])].filter(v => v !== n && byName[v])
+/** Priame variácie z plánu (na 🔀 zápis) – ak nie sú, použije všetky. */
+export const planVariantsOf = n => (VARIANTS[n] || []).filter(v => byName[v])
+
+export const REST = [
+  ['Oddych medzi tréningami', '3 tréningy týždenne a medzi nimi aspoň 1 deň oddychu (napr. po–st–pi). Ten istý sval potrebuje asi 48 hodín, kým sa zotaví – svaly rastú počas oddychu, nie počas cvičenia.'],
+  ['Spánok', '7–9 hodín denne. Málo spánku = slabší výkon, horšia regenerácia a väčšia chuť na sladké.'],
+  ['Aktívny oddych', 'V deň oddychu je v pohode prechádzka, bicykel alebo 10–15 minút strečingu. Ťažký tréning nie.'],
+  ['Kedy pridať deň voľna', 'Keď si stále unavený, bolia ťa kĺby alebo ti výkon klesá dva tréningy po sebe. Raz za 6–8 týždňov si môžeš dať ľahší týždeň (o tretinu nižšie váhy).'],
+  ['Svalovica vs. bolesť', 'Svalovica 1–2 dni po tréningu je normálna a nie je dôvod netrénovať. Ostrá bolesť v kĺbe alebo pri pohybe áno – vtedy cvik vynechaj.'],
+]
+export const FOOD = [
+  ['Bielkoviny', 'Asi 1,6–2 g na kg telesnej váhy denne (pri 80 kg je to 130–160 g). Rozdeľ ich do 3–4 jedál: mäso, ryby, vajcia, tvaroh, skyr, syr, strukoviny; proteín je len pohodlný doplnok.'],
+  ['Koľko jesť', 'Na naberanie svalov jedz o trochu viac, ako spáliš (+200–300 kcal), na chudnutie o trochu menej (−300–500 kcal). Raz týždenne sa ráno odváž a zapíš do Mier – podľa trendu uprav jedlo.'],
+  ['Pred a po tréningu', '2–3 hodiny pred tréningom normálne jedlo so sacharidmi a bielkovinami (ryža, cestoviny, pečivo + mäso či vajcia). Po tréningu do pár hodín jedlo s bielkovinami.'],
+  ['Pitie', '2–3 litre vody denne, na tréning fľaša. Sladené nápoje a alkohol obmedz – alkohol zhoršuje regeneráciu.'],
+  ['Zelenina a ovocie', 'Ku každému jedlu niečo zelené alebo ovocie – vláknina, vitamíny a lepší pocit sýtosti.'],
+  ['Doplnky', 'Nepotrebuješ ich. Najlepšie overený je kreatín (3–5 g denne, každý deň). Ostatné až keď je v poriadku jedlo a spánok.'],
+]

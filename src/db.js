@@ -95,6 +95,10 @@ export async function deleteMeasure(id) {
   gone(check(await sb.from('measures').delete().eq('id', id).select('id')))
 }
 
+export async function savePlan(data) {
+  check(await sb.from('plans').upsert({ id: 'main', data }).select('id'))
+}
+
 export async function getPlan() {
   const { data, error } = await sb.from('plans').select('data').eq('id', 'main').maybeSingle()
   if (error) throw error

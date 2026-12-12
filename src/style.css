@@ -110,6 +110,15 @@ input[type=range]{flex:1;min-width:180px;accent-color:var(--blue);height:32px}
 [hidden]{display:none!important}
 .bnav{display:none}
 
+/* dnes, progresia, variácie */
+.todayc{background:var(--soft);border-radius:16px;padding:14px 16px;margin-top:18px;display:grid;gap:6px}
+.todayc b{font:800 19px/1.2 Archivo,Inter,sans-serif}
+.todayc span{font-size:15px;color:var(--mute)}
+.todayc .chips{margin-top:4px}
+.pex small.sug{color:var(--blue);font-weight:600}
+.pex small.sug.up{color:var(--coral)}
+.pbtns{display:grid;gap:8px}
+
 /* mazanie */
 .btn.danger{background:transparent;color:var(--coral);border:1.5px solid var(--coral)}
 .entry .act button.del{border:1.5px solid var(--coral);border-radius:8px;padding:4px 10px;margin-left:auto}

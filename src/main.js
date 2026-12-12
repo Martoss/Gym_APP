@@ -18,7 +18,8 @@ import '@fontsource/archivo/latin-ext-900.css'
 import './style.css'
 import { Capacitor, SystemBars, SystemBarsStyle, SystemBarType } from '@capacitor/core'
 import * as db from './db.js'
-import { EXERCISES, CATS, BASICS, byName } from './exercises.js'
+import { EXERCISES, CATS, BASICS, REST, FOOD, byName, variantsOf, planVariantsOf } from './exercises.js'
+import { PLAN_V2 } from './plan.js'
 import { figureSVG } from './figure.js'
 import * as ai from './aiconf.js'   // ai.js (SDK) sa načíta až pri prvom diktáte
 
@@ -185,7 +186,7 @@ function overview() {
   const ws = fW(), [a, b] = range(), days = Math.round((pd(b) - pd(a)) / 864e5) + 1, min = ws.reduce((s, w) => s + (Number(w.minutes) || 0), 0), sk = streak()
   const k = [[ws.length, pl(ws.length, 'tréning', 'tréningy', 'tréningov')], [nf(min / 60), 'hodín spolu'], [nf(ws.length / (days / 7)), 'tréningov týždenne'], [sk, pl(sk, 'týždeň v rade', 'týždne v rade', 'týždňov v rade')], [ws.length ? Math.round(min / ws.length) + ' min' : '–', 'priemerný tréning']]
   $('#kpis').innerHTML = k.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('')
-  weekBars(); heat(); progress()
+  todayCard(); weekBars(); heat(); progress()
   const pr = names().map(n => { const x = ws.filter(w => w.paidBy === n); return { n, k: x.length, s: x.reduce((a, w) => a + (Number(w.paid) || 0), 0) } }).filter(r => r.k); const pm = Math.max(1, ...pr.map(r => r.k))
   $('#pays').innerHTML = pr.length ? pr.sort((a, b) => b.k - a.k).map(r => `<div class="bar"><span>${esc(r.n)}</span><div style="width:${Math.max(4, r.k / pm * 100)}%;background:${pcol(r.n)}"></div><em>${r.k}×${r.s ? ' · ' + esc(nf(r.s, 2)) + ' €' : ''}</em></div>`).join('') : '<p class="note">Zatiaľ nikto nemá zapísané platenie. Pridáš ho pri tréningu v časti Kto platil.</p>'
   const rows = TYPES.map(([t, c]) => { const x = ws.filter(w => w.type === t); return { t, c, n: x.length, m: x.reduce((s, w) => s + (Number(w.minutes) || 0), 0) } }).filter(r => r.n)
@@ -243,13 +244,82 @@ function measures() {
 }
 $('#mChips').onclick = e => { const b = e.target.closest('[data-mt]'); if (b) { st.met = b.dataset.mt; measures() } }
 
-/* plan */
-function lastKg(n, who) { const x = W.filter(w => (w.who || []).some(p => who.includes(p))).sort((a, b) => a.date < b.date ? 1 : -1); for (const w of x) { const e = (w.exercises || []).find(e => (e.n || '').trim() === n && Number(e.kg)); if (e) return e.kg } return '' }
+/* plán: dvojitá progresia 8–10, variácie, dnešný deň */
+const REP_LO = 8, REP_HI = 10, KG_STEP = 2.5
+const sortDesc = ws => [...ws].sort((a, b) => a.date < b.date ? 1 : -1)
+const numv = v => { const n = Number(String(v ?? '').replace(',', '.')); return isNaN(n) ? 0 : n }
+// komu radiť: vybraná osoba, inak „ja“ z Nastavení, inak prví dvaja
+const advWho = () => st.who !== 'all' ? [st.who] : ai.getMe() ? [ai.getMe()] : PEOPLE.slice(0, 2)
+const ofWho = who => W.filter(w => (w.who || []).some(p => who.includes(p)))
+function lastEntry(n, who) {
+  for (const w of sortDesc(ofWho(who))) {
+    const e = (w.exercises || []).find(e => exName(e.n) === n)
+    if (e && (numv(e.kg) || parseInt(e.r))) return { s: parseInt(e.s) || 0, r: parseInt(e.r) || 0, kg: numv(e.kg), date: w.date }
+  }
+  return null
+}
+/** Dvojitá progresia: všetky série po 10 → +2,5 kg a 8 opakovaní; inak rovnaká váha a o opakovanie viac (v rozsahu 8–10). */
+function suggest(n, who, planSets) {
+  const l = lastEntry(n, who); if (!l || !l.kg) return null
+  const sets = Math.min(3, parseInt(planSets) || 3)
+  if (l.r >= REP_HI && l.s >= sets) return { kg: l.kg + KG_STEP, r: REP_LO, up: true, l }
+  return { kg: l.kg, r: Math.min(REP_HI, Math.max(REP_LO, l.r + 1)), up: false, l }
+}
+const sugText = sg => !sg ? '' : `Minule ${sg.l.s || '?'}×${sg.l.r || '?'} @ ${nf(sg.l.kg)} kg → ` +
+  (sg.up ? `pridaj: ${nf(sg.kg)} kg × ${sg.r}` : `${nf(sg.kg)} kg, cieľ ${sg.r} opakovaní`)
+const lastDone = (n, who) => { const w = sortDesc(ofWho(who).filter(w => (w.exercises || []).some(e => exName(e.n) === n)))[0]; return w ? w.date : '' }
+function logPlanDay(i, variation) {
+  const d = PLAN.days[i]; if (!d) return
+  const who = st.who !== 'all' ? [st.who] : PEOPLE.slice(0, 2)
+  const me = ai.getMe(), adv = me && who.includes(me) ? [me] : who.slice(0, 1)
+  const used = new Set()
+  const exercises = (d.ex || []).map(x => {
+    let n = exName(x.n)
+    if (variation) {   // variácia, ktorú si najdlhšie nerobil (nikdy = prvá)
+      const alts = planVariantsOf(n).filter(a => !used.has(a))
+      if (alts.length) n = alts.reduce((b, a) => lastDone(a, adv) < lastDone(b, adv) ? a : b)
+    }
+    used.add(n)
+    const sg = suggest(n, adv, x.s)
+    return { n, s: String(parseInt(x.s) || ''), r: sg ? String(sg.r) : String(parseInt(x.r) || ''), kg: sg ? String(sg.kg) : '' }
+  })
+  close()
+  openW({ date: today(), who, type: d.type || 'Silový', minutes: d.minutes || 60, intensity: 'Stredná', note: variation ? `${d.name} (variácia)` : d.name, exercises })
+}
+// ktorý deň plánu bol tréning (podľa poznámky, inak podľa zhody cvikov vrátane variácií; aspoň 2 zhody)
+function planDayOf(w) {
+  if (!PLAN || !Array.isArray(PLAN.days)) return -1
+  const byNote = PLAN.days.findIndex(d => w.note && w.note.includes(d.name)); if (byNote >= 0) return byNote
+  let best = -1, score = 1
+  PLAN.days.forEach((d, i) => {
+    const set = new Set((d.ex || []).flatMap(x => [exName(x.n), ...planVariantsOf(exName(x.n))]))
+    const s = (w.exercises || []).filter(e => set.has(exName(e.n))).length
+    if (s > score) { score = s; best = i }
+  })
+  return best
+}
+function todayCard() {
+  const el = $('#today')
+  if (!canWrite || !PLAN || !Array.isArray(PLAN.days) || !PLAN.days.length) { el.innerHTML = ''; return }
+  const who = advWho(), t = today()
+  const mine = sortDesc(ofWho(who).filter(w => w.date <= t))
+  const days = mine[0] ? Math.round((pd(t) - pd(mine[0].date)) / 864e5) : null
+  const lastPlanned = mine.find(w => planDayOf(w) >= 0)
+  const next = lastPlanned ? (planDayOf(lastPlanned) + 1) % PLAN.days.length : 0, d = PLAN.days[next]
+  const forWho = who.length === 1 ? ` · ${esc(who[0])}` : ''
+  let h
+  if (days === 0) h = `<b>Dnes ste už cvičili 💪${forWho}</b><span>Zajtra si daj oddych – svaly rastú počas regenerácie. Ďalší na rade: ${esc(d.name)}.</span>`
+  else if (days === 1) h = `<b>Dnes oddych 😴${forWho}</b><span>Včera bol tréning. Prechádzka alebo strečing sú v pohode; poriadne sa vyspi a jedz bielkoviny. Ďalší tréning: ${esc(d.name)}.</span>`
+  else h = `<b>Dnes je tréningový deň${forWho}</b><span>${esc(d.name)}${d.focus ? ' – ' + esc(d.focus) : ''}. ${days == null ? 'Zatiaľ žiadny tréning – začnite podľa plánu.' : `Posledný tréning pred ${days} ${pl(days, 'dňom', 'dňami', 'dňami')}.`}</span>` +
+    `<div class="chips"><button class="btn" data-plan="${next}">Zapísať ${esc(d.name.split(':')[0])}</button><button class="btn ghost" data-planv="${next}">🔀 S variáciami</button></div>`
+  el.innerHTML = `<div class="todayc">${h}</div>`
+}
 /* knižnica cvikov a návody */
 let libCat = 'Všetky'
 const reduceMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch (e) { return false } }
 function renderLib() {
-  $('#lBasics').innerHTML = '<dl>' + BASICS.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') + '</dl>'
+  const dl = list => '<dl>' + list.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('') + '</dl>'
+  $('#lBasics').innerHTML = dl(BASICS); $('#lRest').innerHTML = dl(REST); $('#lFood').innerHTML = dl(FOOD)
   $('#lCats').innerHTML = ['Všetky', ...CATS].map(c => `<button type="button" class="chip${libCat === c ? ' on' : ''}" data-lcat="${esc(c)}">${esc(c)}</button>`).join('')
   $('#lGrid').innerHTML = EXERCISES.filter(e => libCat === 'Všetky' || e.cat === libCat)
     .map(e => `<button type="button" class="lcard" data-guide="${esc(e.n)}">${figureSVG(e, 'end')}<b>${esc(e.n)}</b><span>${esc(e.muscles)}</span></button>`).join('')
@@ -263,7 +333,7 @@ function lastKgFor(n) {
 }
 function openGuide(n) {
   const g = byName[n]; if (!g) return
-  const last = lastKgFor(n)
+  const last = lastKgFor(n), sg = suggest(n, advWho(), 3), vs = variantsOf(n)
   const fig = reduceMotion()
     ? `<div class="gfig2"><figure>${figureSVG(g, 'start')}1. začiatok</figure><figure>${figureSVG(g, 'end')}2. koniec</figure></div>`
     : `<div class="gfig">${figureSVG(g, 'anim')}</div>`
@@ -273,7 +343,8 @@ function openGuide(n) {
     <p class="note" style="margin:0"><b>Náradie:</b> ${esc(g.eq)}</p>
     <div><h3>Ako na to</h3><ol>${g.how.map(s => `<li>${esc(s)}</li>`).join('')}</ol></div>
     <div><h3>Na čo si dať pozor</h3><ul>${g.mistakes.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>
-    <div class="gtip"><b>Tip pre začiatočníka:</b> ${esc(g.tip)}${last ? `<br><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})` : ''}</div>
+    <div class="gtip"><b>Tip pre začiatočníka:</b> ${esc(g.tip)}<br><b>Opakovania:</b> 8–10. Keď dáš všetky série po 10, pridaj ${nf(KG_STEP)} kg a začni od 8.${sg ? `<br><b>Pre teba:</b> ${esc(sugText(sg))}` : last ? `<br><b>Naposledy${ai.getMe() ? ' ty' : ''}:</b> ${esc(nf(last.kg))} kg (${esc(nice(last.date))})` : ''}</div>
+    ${vs.length ? `<div><h3>Variácie na tie isté svaly</h3><p class="note" style="margin:0 0 6px">Keď ťa cvik omrzí, vymeň ho za niektorý z týchto:</p><div class="chips">${vs.map(v => `<button type="button" class="chip" data-guide="${esc(v)}">${esc(v)}</button>`).join('')}</div></div>` : ''}
     <div class="foot"><button type="button" class="btn ghost" data-close>Zavrieť</button>${canWrite ? `<button type="button" class="btn" data-gadd="${esc(g.n)}">+ Zapísať do tréningu</button>` : ''}</div>`
   $('#gBody').querySelector('[data-close]').onclick = close
   open('#ovG')
@@ -283,20 +354,24 @@ document.body.addEventListener('click', e => {
   if (b.dataset.guide) return openGuide(b.dataset.guide)
   const n = b.dataset.gadd, me = ai.getMe()
   const who = st.who !== 'all' ? [st.who] : me ? [me] : PEOPLE.slice(0, 2)
-  const last = lastKgFor(n)
-  close(); openW({ date: today(), who, type: byName[n].cat === 'Vlastná váha' && /Airbike/.test(n) ? 'Kardio' : 'Silový', minutes: 60, intensity: 'Stredná', note: '', exercises: [{ n, s: '3', r: '10', kg: last ? last.kg : '' }] })
+  const sg = suggest(n, who.length === 1 ? who : advWho(), 3)
+  close(); openW({ date: today(), who, type: /Airbike/.test(n) ? 'Kardio' : 'Silový', minutes: 60, intensity: 'Stredná', note: '', exercises: [{ n, s: '3', r: String(sg ? sg.r : REP_LO), kg: sg ? String(sg.kg) : '' }] })
 })
 
 function plan() {
   renderLib()
   if (!PLAN || !Array.isArray(PLAN.days)) { $('#pTitle').textContent = 'Tréningový plán'; $('#pNote').textContent = 'Plán zatiaľ nie je pripravený.'; $('#pDays').innerHTML = ''; $('#pRules').hidden = true; return }
   $('#pTitle').textContent = PLAN.title || 'Tréningový plán'; $('#pNote').textContent = PLAN.intro || ''
-  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => { const g = byName[exName(e.n)], tag = g ? 'button' : 'div'; return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}</${tag}>` }).join('')}</div>${canWrite && ready ? `<button class="btn" data-plan="${i}">Zapísať tento tréning</button>` : ''}</div>`).join('')
+  const adv = advWho()
+  $('#pDays').innerHTML = PLAN.days.map((d, i) => `<div class="panel pday" style="border-top:6px solid ${TC[d.type] || 'var(--blue)'}"><h2>${esc(d.name)}<small>${esc(d.focus || '')}</small></h2><div>${(d.ex || []).map(e => {
+    const g = byName[exName(e.n)], tag = g ? 'button' : 'div', sg = suggest(exName(e.n), adv, e.s)
+    return `<${tag}${g ? ` type="button" data-guide="${esc(g.n)}"` : ''} class="pex${g ? ' has' : ''}"><b>${esc(e.n)}</b><span>${esc(e.s)} × ${esc(e.r)}</span>${e.tip ? `<small>${esc(e.tip)}</small>` : ''}${sg ? `<small class="sug${sg.up ? ' up' : ''}">${sg.up ? '⬆ ' : ''}${esc(sugText(sg))}</small>` : ''}</${tag}>`
+  }).join('')}</div>${canWrite && ready ? `<div class="pbtns"><button class="btn" data-plan="${i}">Zapísať tento tréning</button><button class="btn ghost" data-planv="${i}">🔀 Zapísať s variáciami</button></div>` : ''}</div>`).join('')
   $('#pRules').hidden = !(PLAN.rules && PLAN.rules.length); $('#pRules').innerHTML = '<h2>Ako s plánom pracovať</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px">' + (PLAN.rules || []).map(x => `<li>${esc(x)}</li>`).join('') + '</ul>'
 }
 document.body.addEventListener('click', e => {
-  const b = e.target.closest('[data-plan]'); if (!b) return; const d = PLAN.days[Number(b.dataset.plan)]; const who = st.who !== 'all' ? [st.who] : PEOPLE.slice(0, 2)
-  openW({ date: today(), who, type: d.type || 'Silový', minutes: d.minutes || 60, intensity: 'Stredná', note: d.name, exercises: (d.ex || []).map(x => ({ n: x.n, s: String(parseInt(x.s) || ''), r: String(parseInt(x.r) || ''), kg: lastKg(x.n, who) })) })
+  const b = e.target.closest('[data-plan],[data-planv]'); if (!b || !PLAN) return
+  if (b.dataset.planv != null) logPlanDay(Number(b.dataset.planv), true); else logPlanDay(Number(b.dataset.plan), false)
 })
 
 /* forms */
@@ -794,7 +869,11 @@ async function reload(which) {
     if (all || which === 'people') jobs.push(db.listPeople().then(p => { if (p.length) { PEOPLE = p.map(x => x.name); PCOL = Object.fromEntries(p.map(x => [x.name, x.color])) } }))
     if (all || which === 'workouts') jobs.push(db.listWorkouts().then(v => { W = v; unifyNames() }))
     if (all || which === 'measures') jobs.push(db.listMeasures().then(v => M = v))
-    if (all || which === 'plans') jobs.push(db.getPlan().then(v => PLAN = v))
+    if (all || which === 'plans') jobs.push(db.getPlan().then(v => {
+      PLAN = v
+      // starší plán (12–15 opakovaní) → nový plán v2 pre všetkých; uloží ho prvý telefón s novou verziou
+      if (!v || (v.version || 1) < PLAN_V2.version) { PLAN = PLAN_V2; db.savePlan(PLAN_V2).catch(() => { }) }
+    }))
     await Promise.all(jobs)
     setStatus(navigator.onLine ? '' : offlineMsg)
   } catch (err) {

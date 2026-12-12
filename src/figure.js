@@ -91,5 +91,6 @@ export function figureSVG(ex, mode = 'anim') {
       s += `<g class="fg-tool" transform="translate(${x} ${y})">${animT(`${x} ${y}`, `${X} ${Yy}`)}${TOOLS[ex.tool] || ''}</g>`
     }
   }
-  return `<svg class="fg" viewBox="0 0 200 160" role="img" aria-label="${ex.n.replace(/"/g, '')}">${s}</svg>`
+  const pad = ex.pad || 0   // extra priestor navrch (napr. tyč nad hlavou v stoji)
+  return `<svg class="fg" viewBox="${-pad / 2} ${-pad} ${200 + pad} ${160 + pad}" role="img" aria-label="${ex.n.replace(/"/g, '')}">${s}</svg>`
 }
